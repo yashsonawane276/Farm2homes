@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+coverage
+.git
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+.aistudio
+.session-notes
+.gmp_cache
+.playwright-cli

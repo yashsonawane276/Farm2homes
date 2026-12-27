@@ -1,0 +1,6 @@
+{
+  "name": "Fam2Home",
+  "description": "Fresh from Farmers, Direct to Your Home. A direct farm-to-household marketplace with Customer Storefront, Farmer Portal, Admin Panel, and Delivery Partner view.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
