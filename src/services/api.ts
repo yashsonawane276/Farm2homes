@@ -26,28 +26,66 @@ export interface SuggestionItem {
   searchTerm: string;
 }
 
+const RAW_API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
+export const API_BASE_URL = RAW_API_BASE;
+
+export function apiUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return RAW_API_BASE ? `${RAW_API_BASE}${normalizedPath}` : normalizedPath;
+}
+
 export interface ApiResult<T> {
   ok: boolean;
   status: number;
   data?: T;
   error?: string;
+  isStaticFallback?: boolean;
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<ApiResult<T>> {
-  const response = await fetch(url, init);
+  const response = await fetch(apiUrl(url), init);
+  const contentType = response.headers.get('content-type') ?? '';
   let payload: unknown = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
+  let parsedJson = false;
+  if (contentType.includes('application/json')) {
+    try {
+      payload = await response.json();
+      parsedJson = true;
+    } catch {
+      payload = null;
+    }
+  } else {
+    // GitHub Pages and static hosts return HTML 404 pages for /api/* routes.
+    try {
+      const text = await response.text();
+      if (text.trim().startsWith('{') || text.trim().startsWith('[')) {
+        payload = JSON.parse(text);
+        parsedJson = true;
+      }
+    } catch {
+      payload = null;
+    }
   }
 
   if (!response.ok) {
+    const looksLikeStaticHost = !parsedJson && (response.status === 404 || response.status === 405);
     const error =
       payload && typeof payload === 'object' && 'error' in payload && typeof (payload as { error?: unknown }).error === 'string'
         ? (payload as { error: string }).error
-        : 'Request failed. Please try again.';
-    return { ok: false, status: response.status, error };
+        : looksLikeStaticHost
+          ? 'Backend API is not connected on this static site. Deploy the Express server and set VITE_API_BASE_URL, or use Preview Mode to explore the storefront.'
+          : 'Request failed. Please try again.';
+    return { ok: false, status: response.status, error, isStaticFallback: looksLikeStaticHost };
+  }
+
+  if (!parsedJson) {
+    return {
+      ok: false,
+      status: response.status,
+      error: 'Backend API returned an unexpected non-JSON response.',
+      isStaticFallback: true,
+    };
   }
 
   return { ok: true, status: response.status, data: payload as T };

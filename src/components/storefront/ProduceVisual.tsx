@@ -9,6 +9,7 @@
  */
 import { useState } from 'react';
 import type { Farmer } from '../../types';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 /**
  * ============================================================================
@@ -19,22 +20,22 @@ import type { Farmer } from '../../types';
  * How to edit: Replace the image file path below with any new JPG/PNG/WebP.
  * ============================================================================
  */
-export const HERO_FARM_IMAGE = '/src/assets/images/hero_farm_harvest_1798386639785.jpg';
-export const FARM_STORY_IMAGE = '/src/assets/images/farm_story_backdrop_1798386637250.jpg';
+export const HERO_FARM_IMAGE = resolveAssetUrl('src/assets/images/hero_farm_harvest_1798386639785.jpg');
+export const FARM_STORY_IMAGE = resolveAssetUrl('src/assets/images/farm_story_backdrop_1798386637250.jpg');
 
 /**
  * ============================================================================
  * PICTURES SECTION: Product Card & Detail Photos
  * Keys match `product.visualKey` in src/data/seed.ts.
- * How to edit: Add a new key (e.g. `mangoes: '/src/assets/images/mangoes.jpg'`)
+ * How to edit: Add a new key (e.g. `mangoes: resolveAssetUrl('src/assets/images/mangoes.jpg')`)
  *              to display a real photo for that product card automatically.
  * ============================================================================
  */
 export const PRODUCT_PHOTO_MAP: Record<string, string> = {
-  tomatoes: '/src/assets/images/prod_heirloom_tomatoes_1798386641176.jpg',
-  spinach: '/src/assets/images/prod_baby_spinach_1798386641847.jpg',
-  apples: '/src/assets/images/prod_red_apples_1798386641923.jpg',
-  milk: '/src/assets/images/prod_farm_milk_1798386640055.jpg',
+  tomatoes: resolveAssetUrl('src/assets/images/prod_heirloom_tomatoes_1798386641176.jpg'),
+  spinach: resolveAssetUrl('src/assets/images/prod_baby_spinach_1798386641847.jpg'),
+  apples: resolveAssetUrl('src/assets/images/prod_red_apples_1798386641923.jpg'),
+  milk: resolveAssetUrl('src/assets/images/prod_farm_milk_1798386640055.jpg'),
 };
 
 export function hasRealProductPhoto(visualKey: string): boolean {
@@ -55,7 +56,8 @@ export function ProduceIllustration({
   eager?: boolean;
 }) {
   const [imgError, setImgError] = useState(false);
-  const photoUrl = (imageUrl && imageUrl.trim()) || PRODUCT_PHOTO_MAP[visualKey];
+  const rawPhotoUrl = (imageUrl && imageUrl.trim()) || PRODUCT_PHOTO_MAP[visualKey];
+  const photoUrl = rawPhotoUrl ? resolveAssetUrl(rawPhotoUrl) : '';
 
   if (photoUrl && !imgError) {
     return (
@@ -337,7 +339,7 @@ export function HeroHarvestScene({
 
   return (
     <img
-      src={src}
+      src={resolveAssetUrl(src)}
       alt={alt}
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}

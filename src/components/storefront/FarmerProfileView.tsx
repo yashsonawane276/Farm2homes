@@ -10,7 +10,7 @@
  */
 import { ArrowLeft, BadgeCheck, MapPin, ShieldCheck } from 'lucide-react';
 import type { Farmer, Product, RegionConfig, UnitType } from '../../types';
-import { FarmerAvatar, HeroHarvestScene } from './ProduceVisual';
+import { FARM_STORY_IMAGE, FarmerAvatar, HeroHarvestScene } from './ProduceVisual';
 import { ProductCard } from './ProductCard';
 import { FarmLocationsMap } from '../maps/FarmMap';
 
@@ -132,7 +132,7 @@ export function FarmerProfileView({
             How to edit: Swap src with a farm-specific photo to customize per partner farm.
           */}
           <HeroHarvestScene
-            src="/src/assets/images/farm_story_backdrop_1798386637250.jpg"
+            src={FARM_STORY_IMAGE}
             alt={`Dawn fields at ${farmer.name}`}
             className="w-full h-full object-cover"
           />

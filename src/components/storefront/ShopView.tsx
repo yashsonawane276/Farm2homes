@@ -14,6 +14,7 @@ import type { Category, Farmer, Product, RegionConfig, UnitType } from '../../ty
 import { CATEGORIES, type UiStrings } from '../../data/seed';
 import { filterAndSortProducts, formatMoney } from '../../utils/commerce';
 import { ProductCard } from './ProductCard';
+import { FARM_STORY_IMAGE } from './ProduceVisual';
 import { NoSearchResultsState, ProductGridSkeleton } from '../layout/StateViews';
 
 interface ShopViewProps {
@@ -127,7 +128,7 @@ export function ShopView({
           How to edit: Replace the src path with any wide farm landscape image.
         */}
         <img
-          src="/src/assets/images/farm_story_backdrop_1798386637250.jpg"
+          src={FARM_STORY_IMAGE}
           alt="Fresh morning produce harvest rows"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover object-center"

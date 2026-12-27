@@ -14,6 +14,7 @@ import type { AuthRole, AuthUser } from '../../types';
 import { FARM_STORY_IMAGE, HERO_FARM_IMAGE } from '../storefront/ProduceVisual';
 import { authApi } from '../../services/api';
 import { signInWithGoogle } from '../../lib/firebase';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 const ROLE_META: Record<
   AuthRole,
@@ -201,7 +202,7 @@ export function AuthGate({ role, mode = 'page', onSuccess, onClose }: AuthGatePr
         <div className="absolute inset-0 bg-gradient-to-t from-[#122618]/92 via-[#122618]/65 to-[#122618]/40" aria-hidden="true" />
         <div className="relative z-10 flex items-center gap-2">
           <img
-            src="/assets/farmtohome/fam2home-logo.png"
+            src={resolveAssetUrl('assets/farmtohome/fam2home-logo.png')}
             alt="Fam2Home"
             className="w-9 h-9 rounded-lg bg-white p-0.5 object-contain"
           />
@@ -497,12 +498,34 @@ export function MainLoginScreen({
   darkMode,
   onToggleDark,
   onSuccess,
+  onEnterPreview,
 }: {
   darkMode: boolean;
   onToggleDark: () => void;
   onSuccess: (session: AuthSession) => void;
+  onEnterPreview?: () => void;
 }) {
   const [selectedRole, setSelectedRole] = useState<AuthRole>('customer');
+  const [backendOffline, setBackendOffline] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    authApi
+      .status()
+      .then((res) => {
+        if (!active) return;
+        if (!res.ok && res.isStaticFallback) {
+          setBackendOffline(true);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setBackendOffline(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="relative isolate min-h-screen flex flex-col justify-between overflow-x-hidden bg-[#102216]">
@@ -525,7 +548,7 @@ export function MainLoginScreen({
             File path: /public/assets/farmtohome/fam2home-logo.png
           */}
           <img
-            src="/assets/farmtohome/fam2home-logo.png"
+            src={resolveAssetUrl('assets/farmtohome/fam2home-logo.png')}
             alt="Fam2Home logo"
             className="w-10 h-10 object-contain rounded-xl bg-white p-0.5 shadow-md"
           />
@@ -590,6 +613,24 @@ export function MainLoginScreen({
         <div className="w-full max-w-4xl">
           <AuthGate key={selectedRole} role={selectedRole} mode="embedded" onSuccess={onSuccess} />
         </div>
+
+        {backendOffline && onEnterPreview && (
+          <div className="w-full max-w-4xl rounded-2xl bg-black/45 backdrop-blur-md border border-white/25 px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-white">
+            <div className="text-center sm:text-left">
+              <p className="text-sm font-bold">Static Hosting Preview Available</p>
+              <p className="text-xs text-white/80">
+                The Node.js backend API is not connected on this static deployment. Browse the full storefront now using local data.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onEnterPreview}
+              className="btn-primary-orange shrink-0 min-h-[42px] px-5 rounded-xl bg-[#FF6B1A] hover:bg-[#e55a0e] text-white text-sm font-bold cursor-pointer shadow-md whitespace-nowrap"
+            >
+              Explore Storefront Preview
+            </button>
+          </div>
+        )}
       </main>
 
       <footer className="relative z-10 text-center text-xs text-white/70 px-4 py-4">

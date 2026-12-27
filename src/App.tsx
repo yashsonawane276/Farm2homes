@@ -177,6 +177,7 @@ export default function App() {
 
   // In-memory auth sessions per panel (NEVER stored in localStorage/sessionStorage)
   const [sessions, setSessions] = useState<Partial<Record<AuthRole, AuthSession>>>({});
+  const [previewMode, setPreviewMode] = useState(false);
   const [showCustomerAuthModal, setShowCustomerAuthModal] = useState(false);
   const [loggingOutRole, setLoggingOutRole] = useState<AuthRole | null>(null);
 
@@ -195,7 +196,7 @@ export default function App() {
     role === 'farmer' || role === 'admin' || role === 'delivery' ? role : 'customer';
   const activeAuthUser = authenticatedRoles[activeAuthRole];
   const hasEnteredSite = Boolean(
-    sessions.customer || sessions.farmer || sessions.admin || sessions.delivery,
+    previewMode || sessions.customer || sessions.farmer || sessions.admin || sessions.delivery,
   );
   const currentSessionUser =
     activeAuthUser ??
@@ -586,6 +587,13 @@ export default function App() {
           darkMode={darkMode}
           onToggleDark={() => setDarkMode((d) => !d)}
           onSuccess={handleAuthSuccess}
+          onEnterPreview={() => {
+            setPreviewMode(true);
+            setRole('customer');
+            setPage('home');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast('Viewing storefront in static preview mode (local data)', 'info');
+          }}
         />
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       </div>

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import type { AppRole, AuthRole, AuthUser, CustomerPage, LocaleCode, RegionCode } from '../../types';
 import { LOCALE_LABELS, PIN_LOCATIONS, REGIONS, type UiStrings } from '../../data/seed';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 interface HeaderProps {
   role: AppRole;
@@ -114,7 +115,7 @@ export function Header({
               How to edit: Replace the PNG file in public/assets/farmtohome/ to update across the entire site.
             */}
             <img
-              src="/assets/farmtohome/fam2home-logo.png"
+              src={resolveAssetUrl('assets/farmtohome/fam2home-logo.png')}
               alt="Fam2Home logo"
               className="w-9 h-9 object-contain rounded-lg bg-white p-0.5 shrink-0 shadow-xs"
             />

@@ -10,6 +10,7 @@
  */
 import { ShieldCheck, Smartphone, Truck, RotateCcw } from 'lucide-react';
 import type { AppRole, CustomerPage } from '../../types';
+import { resolveAssetUrl } from '../../utils/assetUrl';
 
 export function Footer({
   onRoleChange,
@@ -61,7 +62,7 @@ export function Footer({
                 File path: /public/assets/farmtohome/fam2home-logo.png
               */}
               <img
-                src="/assets/farmtohome/fam2home-logo.png"
+                src={resolveAssetUrl('assets/farmtohome/fam2home-logo.png')}
                 alt="Fam2Home"
                 className="w-10 h-10 object-contain rounded-lg bg-white p-0.5"
               />

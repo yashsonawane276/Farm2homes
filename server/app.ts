@@ -21,6 +21,30 @@ export function createApp(): express.Express {
   app.use(securityHeaders);
   app.use(express.json({ limit: '2mb' }));
 
+  // Allow cross-origin requests only from explicitly configured frontend origins
+  // (e.g. CORS_ORIGIN=https://yashsonawane276.github.io).
+  const allowedOrigins = (process.env.CORS_ORIGIN ?? '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (allowedOrigins.length > 0) {
+    app.use((req, res, next) => {
+      const origin = (req.headers.origin ?? '').replace(/\/+$/, '');
+      if (origin && allowedOrigins.includes(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      }
+      if (req.method === 'OPTIONS') {
+        res.status(204).end();
+        return;
+      }
+      next();
+    });
+  }
+
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/suggestions', suggestionsRouter);
