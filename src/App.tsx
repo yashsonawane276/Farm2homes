@@ -66,6 +66,7 @@ import { OfflineBanner } from './components/layout/StateViews';
 import { Toast, type ToastState } from './components/layout/Toast';
 import { AuthGate, MainLoginScreen, PanelSessionBar, type AuthSession } from './components/auth/AuthGate';
 import { FarmMapsProvider } from './components/maps/FarmMap';
+import { AiAssistantWidget } from './components/assistant/AiAssistantWidget';
 
 const STORAGE_KEY = 'fam2home_state_v1';
 
@@ -1133,6 +1134,7 @@ export default function App() {
             />
             <DeliveryPartnerView
             tasks={deliveryTasks}
+            orders={orders}
             region={region}
             onConfirmPickup={(oid) => {
               setDeliveryTasks((prev) =>
@@ -1170,6 +1172,18 @@ export default function App() {
           onClose={() => setShowCustomerAuthModal(false)}
         />
       )}
+
+      <AiAssistantWidget
+        products={products}
+        orders={orders}
+        farmers={farmers}
+        region={region}
+        pinCode={pinCode}
+        onNavigate={(nextPage) => {
+          setRole('customer');
+          navigateCustomer(nextPage);
+        }}
+      />
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>

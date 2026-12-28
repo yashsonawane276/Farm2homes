@@ -10,8 +10,8 @@
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { createApp } from './server/app';
-import { env } from './server/config/env';
+import { createApp } from './server/app.ts';
+import { env } from './server/config/env.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

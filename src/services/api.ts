@@ -172,6 +172,48 @@ export const suggestionsApi = {
     }),
 };
 
+export interface AssistantMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AssistantRequestContext {
+  regionCode?: string;
+  currencySymbol?: string;
+  pinCode?: string;
+  products?: Array<{
+    name: string;
+    category: string;
+    priceInr: number;
+    unit: string;
+    stock: number;
+    organic: boolean;
+    farmName?: string;
+    deliveryMinutes?: number;
+    description?: string;
+  }>;
+  orders?: Array<{
+    id: string;
+    status: string;
+    totalInr: number;
+    slot: string;
+    itemNames: string[];
+    deliveryPartnerName?: string;
+    city?: string;
+    refundStatus?: string;
+  }>;
+  faqs?: Array<{ q: string; a: string }>;
+}
+
+export const assistantApi = {
+  chat: (payload: { messages: AssistantMessage[]; context?: AssistantRequestContext }) =>
+    requestJson<{ reply: string }>('/api/assistant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+};
+
 export type PaymentProvider = 'phonepe' | 'paytm' | 'gpay' | 'upi';
 
 export interface PaymentIntentResponse {

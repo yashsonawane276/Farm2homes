@@ -12,6 +12,7 @@ import { securityHeaders } from './middleware/security.ts';
 import { healthRouter } from './routes/healthRoutes.ts';
 import { authRouter } from './routes/authRoutes.ts';
 import { suggestionsRouter } from './routes/suggestionsRoutes.ts';
+import { assistantRouter } from './routes/assistantRoutes.ts';
 import { paymentRouter } from './routes/paymentRoutes.ts';
 import { stateRouter } from './routes/stateRoutes.ts';
 
@@ -48,6 +49,7 @@ export function createApp(): express.Express {
   app.use('/api/health', healthRouter);
   app.use('/api/auth', authRouter);
   app.use('/api/suggestions', suggestionsRouter);
+  app.use('/api/assistant', assistantRouter);
   app.use('/api/payments', paymentRouter);
   app.use('/api/state', stateRouter);
 

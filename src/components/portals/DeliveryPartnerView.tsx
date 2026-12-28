@@ -2,25 +2,39 @@
  * ============================================================================
  * SECTION: DELIVERY PARTNER VIEW
  * FILE:    src/components/portals/DeliveryPartnerView.tsx
- * PURPOSE: Availability toggle, assigned order queue, live Google Maps route, pickup & OTP/QR drop confirmation, and earnings summary.
- * API/ENV: Protected by AuthGate (delivery role) | Uses FarmLiveRouteMap (VITE_GOOGLE_MAPS_API_KEY)
+ * PURPOSE: Availability toggle, live GPS tracking with permission handling, multi-stop Google Maps route derived from assigned tasks & orders, pickup/OTP handover verification, and earnings summary.
+ * API/ENV: Protected by AuthGate (delivery role) | Uses FarmLiveRouteMap & buildDeliveryRoutePlan (VITE_GOOGLE_MAPS_API_KEY)
  * EDIT:    Customize handover verification steps or partner earnings widgets here.
  * ============================================================================
  */
-import { useState } from 'react';
-import { CheckCircle2, MapPin, QrCode, Wallet } from 'lucide-react';
-import type { DeliveryTask, RegionConfig } from '../../types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  LocateFixed,
+  LocateOff,
+  MapPin,
+  QrCode,
+  Wallet,
+} from 'lucide-react';
+import type { DeliveryTask, Order, RegionConfig } from '../../types';
 import { formatMoney } from '../../utils/commerce';
-import { FarmLiveRouteMap, HUB_AND_DROP_BY_PIN } from '../maps/FarmMap';
+import {
+  FarmLiveRouteMap,
+  buildDeliveryRoutePlan,
+  type LatLngPoint,
+} from '../maps/FarmMap';
 
 export function DeliveryPartnerView({
   tasks,
+  orders = [],
   region,
   onConfirmPickup,
   onConfirmDrop,
   onShowToast,
 }: {
   tasks: DeliveryTask[];
+  orders?: Order[];
   region: RegionConfig;
   onConfirmPickup: (orderId: string) => void;
   onConfirmDrop: (orderId: string) => void;
@@ -28,9 +42,93 @@ export function DeliveryPartnerView({
 }) {
   const [online, setOnline] = useState(true);
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
+  const [focusedOrderId, setFocusedOrderId] = useState<string | null>(null);
+
+  // Real browser geolocation tracking state (never fakes GPS coordinates)
+  const [gpsActive, setGpsActive] = useState(false);
+  const [gpsPosition, setGpsPosition] = useState<LatLngPoint | null>(null);
+  const [gpsAccuracyM, setGpsAccuracyM] = useState<number | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const watchIdRef = useRef<number | null>(null);
+
+  const stopGpsTracking = () => {
+    if (watchIdRef.current !== null && 'geolocation' in navigator) {
+      navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
+    }
+    setGpsActive(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
+  const toggleLiveGps = () => {
+    if (gpsActive) {
+      stopGpsTracking();
+      setGpsError(null);
+      onShowToast('Live GPS sharing paused.', 'info');
+      return;
+    }
+
+    if (typeof window !== 'undefined' && !window.isSecureContext && window.location.hostname !== 'localhost') {
+      setGpsError('Live GPS requires HTTPS (secure context). Open the site over HTTPS to share location.');
+      return;
+    }
+
+    if (!('geolocation' in navigator)) {
+      setGpsError('Geolocation is not supported by this browser or device.');
+      return;
+    }
+
+    setGpsError(null);
+    setGpsActive(true);
+
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        setGpsPosition({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          label: 'Live Partner GPS',
+          subtitle: `Accuracy ±${Math.round(pos.coords.accuracy)} m`,
+        });
+        setGpsAccuracyM(Math.round(pos.coords.accuracy));
+        setGpsError(null);
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsError('Location permission was denied. Allow location access in browser settings to display your live position.');
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          setGpsError('Location information is currently unavailable on this device.');
+        } else if (err.code === err.TIMEOUT) {
+          setGpsError('GPS request timed out. Move to an open area or tap Enable Live GPS again.');
+        } else {
+          setGpsError('Unable to read live location. Please try again.');
+        }
+        stopGpsTracking();
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 10000,
+      },
+    );
+  };
+
   const completedEarnings = tasks
     .filter((t) => t.stage === 'delivered')
     .reduce((s, t) => s + t.payoutInr, 420);
+
+  const routePlan = useMemo(
+    () => buildDeliveryRoutePlan(tasks, orders, focusedOrderId),
+    [tasks, orders, focusedOrderId],
+  );
+
+  const activeStopsCount = tasks.filter((t) => t.stage !== 'delivered').length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
@@ -40,22 +138,63 @@ export function DeliveryPartnerView({
             Delivery Partner View
           </h1>
           <p className="text-sm text-[var(--f2h-ink-muted)] mt-1">
-            Rohan Shinde · Express Fresh Fleet · Zone 400001
+            Express Fresh Fleet · {activeStopsCount} active stop{activeStopsCount === 1 ? '' : 's'}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setOnline((v) => !v)}
-          className={`min-h-[44px] px-5 rounded-xl font-bold text-sm cursor-pointer transition-colors ${
-            online
-              ? 'bg-[#2E7D32] text-white'
-              : 'bg-[var(--f2h-surface)] border border-[var(--f2h-border)] text-[var(--f2h-ink-muted)]'
-          }`}
-        >
-          {online ? 'Online · Accepting Orders' : 'Offline · Paused'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={toggleLiveGps}
+            className={`min-h-[44px] px-4 rounded-xl font-semibold text-xs sm:text-sm cursor-pointer inline-flex items-center gap-2 border transition-colors ${
+              gpsActive
+                ? 'bg-[#FF6B1A] border-[#FF6B1A] text-white'
+                : 'bg-[var(--f2h-surface)] border-[var(--f2h-border)] text-[var(--f2h-ink)] hover:border-[#2E7D32]'
+            }`}
+          >
+            {gpsActive ? (
+              <LocateFixed className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <LocateOff className="w-4 h-4" aria-hidden="true" />
+            )}
+            {gpsActive ? 'Stop Live GPS' : 'Enable Live GPS'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOnline((v) => !v)}
+            className={`min-h-[44px] px-5 rounded-xl font-bold text-sm cursor-pointer transition-colors ${
+              online
+                ? 'bg-[#2E7D32] text-white'
+                : 'bg-[var(--f2h-surface)] border border-[var(--f2h-border)] text-[var(--f2h-ink-muted)]'
+            }`}
+          >
+            {online ? 'Online · Accepting Orders' : 'Offline · Paused'}
+          </button>
+        </div>
       </div>
+
+      {gpsError && (
+        <div
+          role="alert"
+          className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 text-xs sm:text-sm text-[#B91C1C] flex items-start gap-2.5"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{gpsError}</span>
+        </div>
+      )}
+
+      {gpsActive && gpsPosition && (
+        <div className="rounded-xl bg-[var(--f2h-primary-light)] border border-[#2E7D32]/25 px-4 py-2.5 text-xs text-[#2E7D32] flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <LocateFixed className="w-4 h-4" aria-hidden="true" />
+            Live GPS active ({gpsPosition.lat.toFixed(4)}, {gpsPosition.lng.toFixed(4)})
+          </span>
+          {gpsAccuracyM !== null && (
+            <span className="tabular-nums font-medium">Accuracy ±{gpsAccuracyM} m</span>
+          )}
+        </div>
+      )}
 
       {/* Earnings Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -71,7 +210,7 @@ export function DeliveryPartnerView({
         <div className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-5">
           <div className="text-xs font-semibold text-[var(--f2h-ink-muted)]">Assigned Stops</div>
           <div className="text-2xl font-extrabold text-[var(--f2h-ink)] mt-1 tabular-nums">
-            {tasks.filter((t) => t.stage !== 'delivered').length}
+            {activeStopsCount}
           </div>
         </div>
         <div className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-5">
@@ -81,35 +220,86 @@ export function DeliveryPartnerView({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Real Interactive Google Maps Multi-Stop Route */}
-        <div className="lg:col-span-6 rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-4 sm:p-5">
-          <FarmLiveRouteMap
-            origin={HUB_AND_DROP_BY_PIN['400001'].hub}
-            waypoints={[HUB_AND_DROP_BY_PIN['400001'].riderMid]}
-            destination={HUB_AND_DROP_BY_PIN['400001'].drop}
-            riderPosition={HUB_AND_DROP_BY_PIN['400001'].riderMid}
-            regionCode={region.code}
-            heightClass="h-[360px]"
-            title="Optimized Multi-Stop Route"
-            fallbackDistanceKm={tasks.reduce((sum, t) => sum + t.distanceKm, 0)}
-            fallbackEtaMin={tasks[0]?.etaMinutes ?? 12}
-          />
+        {/* Interactive Google Maps Multi-Stop Route */}
+        <div className="lg:col-span-6 rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFocusedOrderId(null)}
+              className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold cursor-pointer border ${
+                focusedOrderId === null
+                  ? 'bg-[#2E7D32] border-[#2E7D32] text-white'
+                  : 'bg-[var(--f2h-bg)] border-[var(--f2h-border)] text-[var(--f2h-ink-muted)] hover:border-[#2E7D32]'
+              }`}
+            >
+              All Active Stops
+            </button>
+            {tasks.map((task) => (
+              <button
+                key={task.orderId}
+                type="button"
+                onClick={() => setFocusedOrderId(task.orderId)}
+                className={`min-h-[34px] px-3 rounded-lg text-xs font-mono font-semibold cursor-pointer border ${
+                  focusedOrderId === task.orderId
+                    ? 'bg-[#2E7D32] border-[#2E7D32] text-white'
+                    : 'bg-[var(--f2h-bg)] border-[var(--f2h-border)] text-[var(--f2h-ink-muted)] hover:border-[#2E7D32]'
+                }`}
+              >
+                {task.orderId}
+              </button>
+            ))}
+          </div>
+
+          {routePlan ? (
+            <FarmLiveRouteMap
+              origin={routePlan.origin}
+              waypoints={routePlan.waypoints}
+              destination={routePlan.destination}
+              riderPosition={gpsPosition ?? undefined}
+              optimizeStops={routePlan.waypoints.length > 1}
+              regionCode={region.code}
+              heightClass="h-[360px]"
+              title={focusedOrderId ? `Route for ${focusedOrderId}` : 'Optimized Multi-Stop Route'}
+              fallbackDistanceKm={routePlan.fallbackDistanceKm}
+              fallbackEtaMin={routePlan.fallbackEtaMin}
+            />
+          ) : (
+            <div className="h-[360px] rounded-xl bg-[var(--f2h-surface-muted)] border border-[var(--f2h-border)] flex flex-col items-center justify-center p-6 text-center gap-2">
+              <MapPin className="w-8 h-8 text-[var(--f2h-ink-subtle)]" aria-hidden="true" />
+              <p className="text-sm font-semibold text-[var(--f2h-ink)]">No assigned delivery stops</p>
+              <p className="text-xs text-[var(--f2h-ink-muted)]">
+                New pickup and drop routes will appear here automatically once orders are assigned.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Assigned Tasks */}
         <div className="lg:col-span-6 space-y-4">
           {tasks.map((task) => {
             const inputVal = otpInputs[task.orderId] ?? '';
+            const isFocused = focusedOrderId === task.orderId;
             return (
               <div
                 key={task.orderId}
-                className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-5 space-y-4"
+                className={`rounded-2xl bg-[var(--f2h-surface)] border p-5 space-y-4 transition-colors ${
+                  isFocused ? 'border-[#2E7D32] shadow-sm' : 'border-[var(--f2h-border)]'
+                }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="font-mono font-bold text-sm text-[#2E7D32]">{task.orderId}</div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-sm text-[#2E7D32]">{task.orderId}</span>
+                      <button
+                        type="button"
+                        onClick={() => setFocusedOrderId(task.orderId)}
+                        className="text-[11px] font-semibold text-[#1565C0] hover:underline cursor-pointer"
+                      >
+                        Show on map
+                      </button>
+                    </div>
                     <div className="text-sm font-semibold text-[var(--f2h-ink)] mt-1 inline-flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4 text-[#FF6B1A]" aria-hidden="true" />
+                      <MapPin className="w-4 h-4 text-[#FF6B1A] shrink-0" aria-hidden="true" />
                       {task.dropAddress}
                     </div>
                     <div className="text-xs text-[var(--f2h-ink-muted)] mt-1 tabular-nums">
