@@ -111,6 +111,7 @@ export function CartView({
                     style={{ backgroundColor: product.bgTone }}
                   >
                     <ProduceIllustration
+                      productId={product.id}
                       visualKey={product.visualKey}
                       imageUrl={product.imageUrl}
                       alt={product.name}
@@ -299,7 +300,13 @@ export function CartView({
                 >
                   <div>
                     <div className="h-28 rounded-xl overflow-hidden mb-3" style={{ backgroundColor: p.bgTone }}>
-                      <ProduceIllustration visualKey={p.visualKey} imageUrl={p.imageUrl} alt={p.name} />
+                      <ProduceIllustration
+                        productId={p.id}
+                        visualKey={p.visualKey}
+                        imageUrl={p.imageUrl}
+                        alt={p.name}
+                        className="w-full h-full object-cover"
+                      />
                     </div>
                     <div className="font-bold text-sm text-[var(--f2h-ink)]">{p.name}</div>
                     <div className="text-xs text-[var(--f2h-ink-muted)] tabular-nums">

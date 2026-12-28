@@ -10,7 +10,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Grid, List, Search, SlidersHorizontal, X } from 'lucide-react';
-import type { Category, Farmer, Product, RegionConfig, UnitType } from '../../types';
+import type { CartItem, Category, Farmer, Product, RegionConfig, UnitType } from '../../types';
 import { CATEGORIES, type UiStrings } from '../../data/seed';
 import { filterAndSortProducts, formatMoney } from '../../utils/commerce';
 import { ProductCard } from './ProductCard';
@@ -23,10 +23,12 @@ interface ShopViewProps {
   region: RegionConfig;
   strings: UiStrings;
   wishlist: string[];
+  cart?: CartItem[];
   initialCategory: Category | 'All';
   initialQuery: string;
   onToggleWishlist: (id: string) => void;
   onAddToCart: (product: Product, unit: UnitType, qty: number) => void;
+  onUpdateCartQty?: (product: Product, unit: UnitType, delta: number) => void;
   onOpenProduct: (id: string) => void;
   onOpenFarmer: (id: string) => void;
 }
@@ -37,10 +39,12 @@ export function ShopView({
   region,
   strings,
   wishlist,
+  cart,
   initialCategory,
   initialQuery,
   onToggleWishlist,
   onAddToCart,
+  onUpdateCartQty,
   onOpenProduct,
   onOpenFarmer,
 }: ShopViewProps) {
@@ -48,7 +52,7 @@ export function ShopView({
   const [category, setCategory] = useState<Category | 'All'>(initialCategory);
   const [organicOnly, setOrganicOnly] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
-  const [maxPriceInr, setMaxPriceInr] = useState(700);
+  const [maxPriceInr, setMaxPriceInr] = useState(1000);
   const [location, setLocation] = useState('All');
   const [maxDelivery, setMaxDelivery] = useState(0);
   const [minRating, setMinRating] = useState(0);
@@ -57,7 +61,7 @@ export function ShopView({
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [page, setPage] = useState(1);
-  const pageSize = 8;
+  const pageSize = 12;
 
   const farmerMap = useMemo(() => new Map(farmers.map((f) => [f.id, f])), [farmers]);
   const locations = useMemo(
@@ -97,7 +101,7 @@ export function ShopView({
       setCategory('All');
       setOrganicOnly(false);
       setInStockOnly(false);
-      setMaxPriceInr(700);
+      setMaxPriceInr(1000);
       setLocation('All');
       setMaxDelivery(0);
       setMinRating(0);
@@ -109,10 +113,10 @@ export function ShopView({
   if (category !== 'All') activeChips.push({ label: `Category: ${category}`, onClear: () => setCategory('All') });
   if (organicOnly) activeChips.push({ label: 'Organic Certified', onClear: () => setOrganicOnly(false) });
   if (inStockOnly) activeChips.push({ label: 'In Stock Only', onClear: () => setInStockOnly(false) });
-  if (maxPriceInr < 700)
+  if (maxPriceInr < 1000)
     activeChips.push({
       label: `Max ${formatMoney(maxPriceInr, region)}`,
-      onClear: () => setMaxPriceInr(700),
+      onClear: () => setMaxPriceInr(1000),
     });
   if (location !== 'All') activeChips.push({ label: `Farm: ${location}`, onClear: () => setLocation('All') });
   if (maxDelivery) activeChips.push({ label: `Delivery ≤ ${maxDelivery}m`, onClear: () => setMaxDelivery(0) });
@@ -288,7 +292,7 @@ export function ShopView({
             <input
               type="range"
               min={50}
-              max={700}
+              max={1000}
               step={25}
               value={maxPriceInr}
               onChange={(e) => {
@@ -389,7 +393,7 @@ export function ShopView({
             <div
               className={
                 layout === 'grid'
-                  ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5'
+                  ? 'grid grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-5'
                   : 'flex flex-col gap-4'
               }
             >
@@ -400,8 +404,10 @@ export function ShopView({
                   farmer={farmerMap.get(product.farmerId)}
                   region={region}
                   wishlisted={wishlist.includes(product.id)}
+                  cart={cart}
                   onToggleWishlist={onToggleWishlist}
                   onAddToCart={onAddToCart}
+                  onUpdateCartQty={onUpdateCartQty}
                   onOpenProduct={onOpenProduct}
                   onOpenFarmer={onOpenFarmer}
                   layout={layout}

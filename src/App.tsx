@@ -46,10 +46,12 @@ import {
   REGIONS,
   TRANSLATIONS,
 } from './data/seed';
+import { EXTENDED_CATALOG_PRODUCTS } from './data/catalog';
 import { calculateCartSummary, getNextOrderStatus, getUnitPriceInr } from './utils/commerce';
 import { authApi, stateApi } from './services/api';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
+import { MobileBottomNav } from './components/layout/MobileBottomNav';
 import { StorefrontHome } from './components/storefront/StorefrontHome';
 import { ShopView } from './components/storefront/ShopView';
 import { ProductDetailView } from './components/storefront/ProductDetailView';
@@ -68,12 +70,22 @@ import { AuthGate, MainLoginScreen, PanelSessionBar, type AuthSession } from './
 import { FarmMapsProvider } from './components/maps/FarmMap';
 import { AiAssistantWidget } from './components/assistant/AiAssistantWidget';
 
+function mergeLegacySeedCatalog(loaded: Product[]): Product[] {
+  const isLegacyTwelveOnly =
+    loaded.length <= 12 && loaded.every((p) => /^p([1-9]|1[0-2])$/.test(p.id));
+  if (!isLegacyTwelveOnly) return loaded;
+  const existingIds = new Set(loaded.map((p) => p.id));
+  const additions = EXTENDED_CATALOG_PRODUCTS.filter((p) => !existingIds.has(p.id));
+  return [...loaded, ...additions];
+}
+
 const STORAGE_KEY = 'fam2home_state_v1';
 
 interface PersistedState {
   cart: CartItem[];
   savedForLater: CartItem[];
   wishlist: string[];
+  recentlyViewed: string[];
   followedFarmers: string[];
   orders: Order[];
   products: Product[];
@@ -103,9 +115,13 @@ function loadPersisted(): Partial<PersistedState> {
       cart: Array.isArray(p.cart) ? p.cart : undefined,
       savedForLater: Array.isArray(p.savedForLater) ? p.savedForLater : undefined,
       wishlist: Array.isArray(p.wishlist) ? p.wishlist : undefined,
+      recentlyViewed: Array.isArray(p.recentlyViewed) ? p.recentlyViewed : undefined,
       followedFarmers: Array.isArray(p.followedFarmers) ? p.followedFarmers : undefined,
       orders: Array.isArray(p.orders) && p.orders.length > 0 ? p.orders : undefined,
-      products: Array.isArray(p.products) && p.products.length > 0 ? p.products : undefined,
+      products:
+        Array.isArray(p.products) && p.products.length > 0
+          ? mergeLegacySeedCatalog(p.products)
+          : undefined,
       farmers: Array.isArray(p.farmers) && p.farmers.length > 0 ? p.farmers : undefined,
       reviews: Array.isArray(p.reviews) ? p.reviews : undefined,
       addresses: Array.isArray(p.addresses) && p.addresses.length > 0 ? p.addresses : undefined,
@@ -146,6 +162,8 @@ export default function App() {
   const [cart, setCart] = useState<CartItem[]>(initial.cart ?? []);
   const [savedForLater, setSavedForLater] = useState<CartItem[]>(initial.savedForLater ?? []);
   const [wishlist, setWishlist] = useState<string[]>(initial.wishlist ?? ['p1', 'p3']);
+  const [recentlyViewed, setRecentlyViewed] = useState<string[]>(initial.recentlyViewed ?? []);
+  const [accountInitialTab, setAccountInitialTab] = useState<'profile' | 'wishlist' | 'support'>('profile');
   const [followedFarmers, setFollowedFarmers] = useState<string[]>(initial.followedFarmers ?? ['f1']);
   const [orders, setOrders] = useState<Order[]>(initial.orders ?? INITIAL_ORDERS);
   const [products, setProducts] = useState<Product[]>(initial.products ?? INITIAL_PRODUCTS);
@@ -238,9 +256,10 @@ export default function App() {
         if (Array.isArray(p.cart)) setCart(p.cart);
         if (Array.isArray(p.savedForLater)) setSavedForLater(p.savedForLater);
         if (Array.isArray(p.wishlist)) setWishlist(p.wishlist);
+        if (Array.isArray(p.recentlyViewed)) setRecentlyViewed(p.recentlyViewed);
         if (Array.isArray(p.followedFarmers)) setFollowedFarmers(p.followedFarmers);
         if (Array.isArray(p.orders) && p.orders.length > 0) setOrders(p.orders);
-        if (Array.isArray(p.products) && p.products.length > 0) setProducts(p.products);
+        if (Array.isArray(p.products) && p.products.length > 0) setProducts(mergeLegacySeedCatalog(p.products));
         if (Array.isArray(p.farmers) && p.farmers.length > 0) setFarmers(p.farmers);
         if (Array.isArray(p.reviews)) setReviews(p.reviews);
         if (Array.isArray(p.addresses) && p.addresses.length > 0) setAddresses(p.addresses);
@@ -270,6 +289,7 @@ export default function App() {
       cart,
       savedForLater,
       wishlist,
+      recentlyViewed,
       followedFarmers,
       orders,
       products,
@@ -310,6 +330,7 @@ export default function App() {
     cart,
     savedForLater,
     wishlist,
+    recentlyViewed,
     followedFarmers,
     orders,
     products,
@@ -458,6 +479,29 @@ export default function App() {
     );
   };
 
+  const handleUpdateProductCartQty = (product: Product, unit: UnitType, delta: number) => {
+    setCart((current) => {
+      const existing = current.find((i) => i.productId === product.id && i.unit === unit);
+      if (!existing && delta > 0) {
+        return [...current, { productId: product.id, unit, quantity: delta }];
+      }
+      return current
+        .map((item) =>
+          item.productId === product.id && item.unit === unit
+            ? { ...item, quantity: Math.min(product.stock, item.quantity + delta) }
+            : item,
+        )
+        .filter((item) => item.quantity > 0);
+    });
+    if (delta > 0) triggerBadgePop();
+  };
+
+  const openProductDetail = (id: string) => {
+    setSelectedProductId(id);
+    setRecentlyViewed((prev) => [id, ...prev.filter((item) => item !== id)].slice(0, 6));
+    navigateCustomer('product');
+  };
+
   const handleRemoveCartItem = (productId: string, unit: UnitType) => {
     const prev = cart;
     setCart((c) => c.filter((i) => !(i.productId === productId && i.unit === unit)));
@@ -574,7 +618,16 @@ export default function App() {
   };
 
   const navigateCustomer = (next: CustomerPage) => {
+    if (next === 'support') setAccountInitialTab('support');
+    else if (next === 'account') setAccountInitialTab('profile');
     setPage(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openWishlistTab = () => {
+    setRole('customer');
+    setAccountInitialTab('wishlist');
+    setPage('account');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -603,7 +656,7 @@ export default function App() {
 
   return (
     <FarmMapsProvider regionCode={regionCode}>
-      <div className="min-h-screen flex flex-col bg-[var(--f2h-bg)] text-[var(--f2h-ink)] transition-colors duration-200">
+      <div className={`min-h-screen flex flex-col bg-[var(--f2h-bg)] text-[var(--f2h-ink)] transition-colors duration-200 ${role === 'customer' ? 'pb-[68px] md:pb-0' : ''}`}>
       {mapsQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -630,6 +683,7 @@ export default function App() {
         page={page}
         onNavigate={navigateCustomer}
         cartCount={cartCount}
+        wishlistCount={wishlist.length}
         cartBadgePop={cartBadgePop}
         strings={strings}
         pinCode={pinCode}
@@ -648,6 +702,7 @@ export default function App() {
         authenticatedRoles={authenticatedRoles}
         activeAuthUser={currentSessionUser}
         onOpenCustomerLogin={() => setShowCustomerAuthModal(true)}
+        onOpenWishlist={openWishlistTab}
         onLogoutRole={handleLogoutRole}
       />
 
@@ -666,12 +721,12 @@ export default function App() {
             region={region}
             strings={strings}
             wishlist={wishlist}
+            cart={cart}
+            recentlyViewedIds={recentlyViewed}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onOpenProduct={(id) => {
-              setSelectedProductId(id);
-              navigateCustomer('product');
-            }}
+            onUpdateCartQty={handleUpdateProductCartQty}
+            onOpenProduct={openProductDetail}
             onOpenFarmer={(id) => {
               setSelectedFarmerId(id);
               navigateCustomer('farmer');
@@ -693,14 +748,13 @@ export default function App() {
             region={region}
             strings={strings}
             wishlist={wishlist}
+            cart={cart}
             initialCategory={shopCategory}
             initialQuery={shopQuery}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
-            onOpenProduct={(id) => {
-              setSelectedProductId(id);
-              navigateCustomer('product');
-            }}
+            onUpdateCartQty={handleUpdateProductCartQty}
+            onOpenProduct={openProductDetail}
             onOpenFarmer={(id) => {
               setSelectedFarmerId(id);
               navigateCustomer('farmer');
@@ -713,14 +767,27 @@ export default function App() {
             product={selectedProduct}
             farmer={farmers.find((f) => f.id === selectedProduct.farmerId)}
             relatedProducts={products
-              .filter((p) => p.id !== selectedProduct.id && p.active && p.moderationStatus === 'approved')
+              .filter(
+                (p) =>
+                  p.id !== selectedProduct.id &&
+                  p.active &&
+                  p.moderationStatus === 'approved',
+              )
+              .slice(0, 4)}
+            recentlyViewedProducts={recentlyViewed
+              .filter((id) => id !== selectedProduct.id)
+              .map((id) => products.find((p) => p.id === id))
+              .filter((p): p is Product => Boolean(p && p.active && p.moderationStatus === 'approved'))
               .slice(0, 4)}
             farmers={farmers}
             reviews={reviews}
             region={region}
             wishlisted={wishlist.includes(selectedProduct.id)}
+            wishlist={wishlist}
+            cart={cart}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
+            onUpdateCartQty={handleUpdateProductCartQty}
             onBuyNow={(p, unit, qty) => {
               handleAddToCart(p, unit, qty);
               navigateCustomer('checkout');
@@ -742,7 +809,7 @@ export default function App() {
               showToast('Review posted! Earned 15 Farm Coins.', 'success');
             }}
             onOpenProduct={(id) => {
-              setSelectedProductId(id);
+              openProductDetail(id);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenFarmer={(id) => {
@@ -837,8 +904,8 @@ export default function App() {
 
         {role === 'customer' && (page === 'account' || page === 'support') && (
           <AccountView
-            key={page}
-            initialTab={page === 'support' ? 'support' : 'profile'}
+            key={`${page}-${accountInitialTab}`}
+            initialTab={page === 'support' ? 'support' : accountInitialTab}
             addresses={addresses}
             orders={orders}
             products={products}
@@ -1184,6 +1251,30 @@ export default function App() {
           navigateCustomer(nextPage);
         }}
       />
+
+      {role === 'customer' && (
+        <MobileBottomNav
+          page={page}
+          activeTab={
+            page === 'home'
+              ? 'home'
+              : page === 'shop' || page === 'product' || page === 'farmer'
+                ? 'shop'
+                : page === 'cart' || page === 'checkout'
+                  ? 'cart'
+                  : page === 'account' && accountInitialTab === 'wishlist'
+                    ? 'wishlist'
+                    : 'account'
+          }
+          cartCount={cartCount}
+          wishlistCount={wishlist.length}
+          onSelectHome={() => navigateCustomer('home')}
+          onSelectShop={() => navigateCustomer('shop')}
+          onSelectWishlist={openWishlistTab}
+          onSelectCart={() => navigateCustomer('cart')}
+          onSelectAccount={() => navigateCustomer('account')}
+        />
+      )}
 
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>

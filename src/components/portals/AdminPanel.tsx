@@ -300,7 +300,7 @@ export function AdminPanel({
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-[var(--f2h-border)]" style={{ backgroundColor: p.bgTone }}>
-                          <ProduceIllustration visualKey={p.visualKey} imageUrl={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
+                          <ProduceIllustration productId={p.id} visualKey={p.visualKey} imageUrl={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
                         </div>
                         <div className="min-w-0 space-y-1">
                           <div className="font-semibold text-[var(--f2h-ink)]">{p.name}</div>

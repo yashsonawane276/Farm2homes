@@ -32,14 +32,24 @@ export type CustomerPage =
 export type Category =
   | 'Fruits'
   | 'Vegetables'
+  | 'Milk & Dairy'
+  | 'Organic Grains & Pulses'
+  | 'Dry Fruits & Nuts'
+  | 'Organic Oils'
+  | 'Honey & Natural Sweeteners'
+  | 'Spices & Masalas'
+  | 'Healthy Breakfast'
+  | 'Organic Snacks'
+  | 'Beverages'
+  | 'Natural & Daily Essentials'
+  // Legacy aliases retained for backward compatibility with existing PostgreSQL records
   | 'Dairy'
   | 'Grocery'
   | 'Organic'
   | 'Herbs'
-  | 'Snacks'
-  | 'Beverages';
+  | 'Snacks';
 
-export type UnitType = 'kg' | 'g' | 'piece' | 'bunch';
+export type UnitType = '250g' | 'g' | 'kg' | '500ml' | '1L' | 'piece' | 'bunch';
 
 export type LocaleCode = 'en' | 'hi' | 'es' | 'ar';
 export type RegionCode = 'IN' | 'US' | 'EU';

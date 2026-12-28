@@ -4,21 +4,21 @@
 :root {
   /* Brand Color Tokens */
   --f2h-primary: #2e7d32;
-  --f2h-primary-hover: #256628;
-  --f2h-primary-light: #e8f5e9;
-  --f2h-primary-tint: #f2f9f2;
-  --f2h-accent: #ff6b1a;
-  --f2h-accent-hover: #e55a0e;
-  --f2h-accent-light: #fff3eb;
+  --f2h-primary-hover: #246427;
+  --f2h-primary-light: #e9f4ea;
+  --f2h-primary-tint: #f2f8f1;
+  --f2h-accent: #ff8f00;
+  --f2h-accent-hover: #e07b00;
+  --f2h-accent-light: #fff4e0;
 
   /* Neutral Surfaces */
-  --f2h-bg: #f9fbf9;
+  --f2h-bg: #f8faf6;
   --f2h-surface: #ffffff;
-  --f2h-surface-muted: #f2f5f2;
-  --f2h-border: #dce5dd;
-  --f2h-ink: #1f2a24;
-  --f2h-ink-muted: #516158;
-  --f2h-ink-subtle: #69796f;
+  --f2h-surface-muted: #f0f4ee;
+  --f2h-border: #dde5da;
+  --f2h-ink: #222222;
+  --f2h-ink-muted: #515e54;
+  --f2h-ink-subtle: #6b786d;
 
   /* Semantic States */
   --f2h-success: #2e7d32;

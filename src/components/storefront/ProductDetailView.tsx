@@ -20,8 +20,13 @@ import {
   Truck,
   ZoomIn,
 } from 'lucide-react';
-import type { Farmer, Product, RegionConfig, Review, UnitType } from '../../types';
-import { formatMoney, getUnitDisplayLabel, getUnitPriceInr } from '../../utils/commerce';
+import type { CartItem, Farmer, Product, RegionConfig, Review, UnitType } from '../../types';
+import {
+  formatMoney,
+  getDiscountPercent,
+  getUnitDisplayLabel,
+  getUnitPriceInr,
+} from '../../utils/commerce';
 import { FarmerAvatar, ProduceIllustration } from './ProduceVisual';
 import { ProductCard } from './ProductCard';
 
@@ -29,12 +34,16 @@ interface ProductDetailViewProps {
   product: Product;
   farmer?: Farmer;
   relatedProducts: Product[];
+  recentlyViewedProducts?: Product[];
   farmers: Farmer[];
   reviews: Review[];
   region: RegionConfig;
   wishlisted: boolean;
+  wishlist?: string[];
+  cart?: CartItem[];
   onToggleWishlist: (id: string) => void;
   onAddToCart: (product: Product, unit: UnitType, qty: number) => void;
+  onUpdateCartQty?: (product: Product, unit: UnitType, delta: number) => void;
   onBuyNow: (product: Product, unit: UnitType, qty: number) => void;
   onAddReview: (productId: string, rating: number, comment: string) => void;
   onOpenProduct: (id: string) => void;
@@ -46,12 +55,16 @@ export function ProductDetailView({
   product,
   farmer,
   relatedProducts,
+  recentlyViewedProducts = [],
   farmers,
   reviews,
   region,
   wishlisted,
+  wishlist = [],
+  cart,
   onToggleWishlist,
   onAddToCart,
+  onUpdateCartQty,
   onBuyNow,
   onAddReview,
   onOpenProduct,
@@ -89,6 +102,7 @@ export function ProductDetailView({
             style={{ backgroundColor: galleryTab === 2 ? '#E8F5E9' : product.bgTone }}
           >
             <ProduceIllustration
+              productId={product.id}
               visualKey={product.visualKey}
               imageUrl={product.imageUrl}
               alt={`${product.name} studio view ${galleryTab + 1}`}
@@ -152,13 +166,18 @@ export function ProductDetailView({
             </p>
           </div>
 
-          <div className="flex items-baseline gap-3">
+          <div className="flex flex-wrap items-baseline gap-3">
             <span className="text-3xl font-extrabold text-[var(--f2h-ink)] tabular-nums">
               {formatMoney(priceInr, region)}
             </span>
             <span className="text-sm text-[var(--f2h-ink-subtle)] line-through tabular-nums">
               {formatMoney(Math.round(product.mrpInr * (priceInr / product.priceInr)), region)}
             </span>
+            {getDiscountPercent(product) > 0 && (
+              <span className="px-2 py-0.5 rounded-lg bg-[#D86E00]/12 text-[#B85A00] dark:text-[#FFB74D] text-xs font-bold tabular-nums">
+                {getDiscountPercent(product)}% OFF
+              </span>
+            )}
             {product.pricePerKgInr && (
               <span className="text-xs font-medium text-[#2E7D32] tabular-nums">
                 ({formatMoney(product.pricePerKgInr, region)}/kg)
@@ -391,23 +410,49 @@ export function ProductDetailView({
 
       {/* Related Products */}
       <section>
-        <h2 className="text-2xl font-bold text-[var(--f2h-ink)] mb-5">Related Farm Picks</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <h2 className="text-xl sm:text-2xl font-bold text-[var(--f2h-ink)] mb-5">Related Farm Picks</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
           {relatedProducts.map((p) => (
             <ProductCard
               key={p.id}
               product={p}
               farmer={farmerMap.get(p.farmerId)}
               region={region}
-              wishlisted={false}
+              wishlisted={wishlist.includes(p.id)}
+              cart={cart}
               onToggleWishlist={onToggleWishlist}
               onAddToCart={onAddToCart}
+              onUpdateCartQty={onUpdateCartQty}
               onOpenProduct={onOpenProduct}
               onOpenFarmer={onOpenFarmer}
             />
           ))}
         </div>
       </section>
+
+      {/* Recently Viewed Products */}
+      {recentlyViewedProducts.length > 0 && (
+        <section>
+          <h2 className="text-xl sm:text-2xl font-bold text-[var(--f2h-ink)] mb-5">Recently Viewed</h2>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            {recentlyViewedProducts.map((p) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                farmer={farmerMap.get(p.farmerId)}
+                region={region}
+                wishlisted={wishlist.includes(p.id)}
+                cart={cart}
+                onToggleWishlist={onToggleWishlist}
+                onAddToCart={onAddToCart}
+                onUpdateCartQty={onUpdateCartQty}
+                onOpenProduct={onOpenProduct}
+                onOpenFarmer={onOpenFarmer}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

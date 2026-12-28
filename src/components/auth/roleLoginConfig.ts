@@ -10,7 +10,10 @@
 import type { LucideIcon } from 'lucide-react';
 import { ShieldCheck, Tractor, Truck, UserCheck } from 'lucide-react';
 import type { AuthRole } from '../../types';
-import { resolveAssetUrl } from '../../utils/assetUrl';
+import loginCustomerImg from '../../assets/images/login_customer_fresh_1798459196028.jpg';
+import loginFarmerImg from '../../assets/images/login_farmer_field_1798459198208.jpg';
+import loginDeliveryImg from '../../assets/images/login_delivery_partner_1798459198605.jpg';
+import loginAdminImg from '../../assets/images/login_admin_workspace_1798459195602.jpg';
 
 export interface RoleLoginTheme {
   id: AuthRole;
@@ -73,7 +76,7 @@ export const ROLE_LOGIN_CONFIG: Record<AuthRole, RoleLoginTheme> = {
     emailPlaceholder: 'you@example.com',
     securityFootnote: 'Encrypted session backed by PostgreSQL. Your addresses and order history remain private.',
     Icon: UserCheck,
-    imageUrl: resolveAssetUrl('src/assets/images/login_customer_fresh_1798459196028.jpg'),
+    imageUrl: loginCustomerImg,
     imageAlt: 'Smiling customer receiving a wooden crate filled with fresh organic vegetables and ripe mangoes',
     objectPositionClass: 'object-[58%_22%]',
     scrimClass:
@@ -111,7 +114,7 @@ export const ROLE_LOGIN_CONFIG: Record<AuthRole, RoleLoginTheme> = {
     emailPlaceholder: 'you@farm.com',
     securityFootnote: 'Protected grower workspace. Pricing, inventory, and settlement records are stored securely in PostgreSQL.',
     Icon: Tractor,
-    imageUrl: resolveAssetUrl('src/assets/images/login_farmer_field_1798459198208.jpg'),
+    imageUrl: loginFarmerImg,
     imageAlt: 'Smiling Indian farmer holding a woven basket of freshly harvested tomatoes and greens in a sunlit field',
     objectPositionClass: 'object-[50%_20%]',
     scrimClass:
@@ -149,7 +152,7 @@ export const ROLE_LOGIN_CONFIG: Record<AuthRole, RoleLoginTheme> = {
     emailPlaceholder: 'partner@fam2home.com',
     securityFootnote: 'Verified fleet access. Route assignments and OTP drop logs are synced securely with the dispatch server.',
     Icon: Truck,
-    imageUrl: resolveAssetUrl('src/assets/images/login_delivery_partner_1798459198605.jpg'),
+    imageUrl: loginDeliveryImg,
     imageAlt: 'Friendly delivery partner in a green polo shirt with an insulated grocery bag beside an electric scooter',
     objectPositionClass: 'object-[55%_24%]',
     scrimClass:
@@ -187,7 +190,7 @@ export const ROLE_LOGIN_CONFIG: Record<AuthRole, RoleLoginTheme> = {
     emailPlaceholder: 'admin@fam2home.com',
     securityFootnote: 'Restricted administrative console. Credentials are salted, hashed, and strictly server-verified.',
     Icon: ShieldCheck,
-    imageUrl: resolveAssetUrl('src/assets/images/login_admin_workspace_1798459195602.jpg'),
+    imageUrl: loginAdminImg,
     imageAlt: 'Modern minimalist operations workspace with a dark analytics dashboard monitor and laptop',
     objectPositionClass: 'object-[56%_48%]',
     scrimClass:

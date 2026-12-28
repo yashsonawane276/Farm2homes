@@ -25,15 +25,21 @@ import type {
   SupportTicket,
 } from '../types';
 
+import { EXTENDED_CATALOG_PRODUCTS } from './catalog';
+
 export const CATEGORIES: Category[] = [
   'Fruits',
   'Vegetables',
-  'Dairy',
-  'Grocery',
-  'Organic',
-  'Herbs',
-  'Snacks',
+  'Milk & Dairy',
+  'Organic Grains & Pulses',
+  'Dry Fruits & Nuts',
+  'Organic Oils',
+  'Honey & Natural Sweeteners',
+  'Spices & Masalas',
+  'Healthy Breakfast',
+  'Organic Snacks',
   'Beverages',
+  'Natural & Daily Essentials',
 ];
 
 export const REGIONS: Record<RegionCode, RegionConfig> = {
@@ -88,7 +94,7 @@ export interface UiStrings {
 
 export const TRANSLATIONS: Record<LocaleCode, UiStrings> = {
   en: {
-    tagline: 'Fresh from Farmers, Direct to Your Home.',
+    tagline: 'Farm Fresh Delivered in 10 Minutes.',
     navHome: 'Home',
     navShop: 'Shop',
     navOrders: 'Orders',
@@ -687,6 +693,7 @@ export const INITIAL_PRODUCTS: Product[] = [
       vitaminHighlight: 'Anthocyanins & Vitamin C',
     },
   },
+  ...EXTENDED_CATALOG_PRODUCTS,
 ];
 
 export const INITIAL_REVIEWS: Review[] = [
@@ -731,14 +738,14 @@ export const INITIAL_REVIEWS: Review[] = [
 export const INITIAL_BANNERS: HeroBanner[] = [
   {
     id: 'b1',
-    title: 'Farm Direct Savings, Delivered in 10 Minutes',
+    title: 'Fresh From Farms, Delivered To Your Home.',
     subtitle:
-      'Harvested at dawn by verified family farms near you—skipping warehouses and middlemen for peak crunch and fair farmer pay.',
-    ctaLabel: 'Shop Fresh Harvest',
+      'Discover fresh organic groceries, naturally sourced essentials and everyday goodness — picked at dawn and delivered in 10 minutes.',
+    ctaLabel: 'Shop Now',
     categoryFilter: 'Vegetables',
     bgFrom: '#E8F5E9',
     bgTo: '#F5FAF5',
-    accentLabel: 'Up to 24% Off Morning Picks',
+    accentLabel: 'Farm Fresh Delivered in 10 Minutes',
     active: true,
   },
   {

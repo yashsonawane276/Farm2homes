@@ -23,6 +23,7 @@ import {
   Menu,
   X,
   CheckCircle2,
+  Heart,
 } from 'lucide-react';
 import type { AppRole, AuthRole, AuthUser, CustomerPage, LocaleCode, RegionCode } from '../../types';
 import { LOCALE_LABELS, PIN_LOCATIONS, REGIONS, type UiStrings } from '../../data/seed';
@@ -34,6 +35,7 @@ interface HeaderProps {
   page: CustomerPage;
   onNavigate: (page: CustomerPage) => void;
   cartCount: number;
+  wishlistCount?: number;
   cartBadgePop: boolean;
   strings: UiStrings;
   pinCode: string;
@@ -49,6 +51,7 @@ interface HeaderProps {
   authenticatedRoles: Record<AuthRole, AuthUser | null>;
   activeAuthUser: AuthUser | null;
   onOpenCustomerLogin: () => void;
+  onOpenWishlist?: () => void;
   onLogoutRole: (role: AuthRole) => void;
 }
 
@@ -58,6 +61,7 @@ export function Header({
   page,
   onNavigate,
   cartCount,
+  wishlistCount = 0,
   cartBadgePop,
   strings,
   pinCode,
@@ -73,6 +77,7 @@ export function Header({
   authenticatedRoles,
   activeAuthUser,
   onOpenCustomerLogin,
+  onOpenWishlist,
   onLogoutRole,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -174,6 +179,26 @@ export function Header({
               >
                 <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Sign In</span>
+              </button>
+            )}
+
+            {onOpenWishlist && (
+              <button
+                type="button"
+                onClick={() => {
+                  onRoleChange('customer');
+                  onOpenWishlist();
+                }}
+                aria-label={`Open wishlist with ${wishlistCount} saved items`}
+                title="Saved wishlist"
+                className="btn-tactile hidden lg:inline-flex relative min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-[var(--f2h-border)] bg-[var(--f2h-surface)] hover:border-[#FF8F00] text-[var(--f2h-ink-muted)] hover:text-[#D86E00] cursor-pointer"
+              >
+                <Heart className="w-4 h-4" aria-hidden="true" />
+                {wishlistCount > 0 && (
+                  <span className="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#D86E00] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {wishlistCount}
+                  </span>
+                )}
               </button>
             )}
 

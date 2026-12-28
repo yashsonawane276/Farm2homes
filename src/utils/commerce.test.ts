@@ -211,3 +211,30 @@ test('order status transitions and cancellation eligibility', () => {
   assert.equal(canCancelOrder('placed'), true);
   assert.equal(canCancelOrder('out_for_delivery'), false);
 });
+
+test('new pack variants 250g, 500ml, and 1L scale pricing accurately', () => {
+  assert.equal(getUnitPriceInr(sampleProducts[0], '250g'), 30);
+  const oilProduct: Product = {
+    ...sampleProducts[0],
+    id: 'oil1',
+    category: 'Organic Oils',
+    priceInr: 300,
+    mrpInr: 375,
+    baseUnit: '500ml',
+    availableUnits: ['500ml', '1L'],
+  };
+  assert.equal(getUnitPriceInr(oilProduct, '500ml'), 300);
+  assert.equal(getUnitPriceInr(oilProduct, '1L'), 600);
+});
+
+test('legacy category aliases match official 12 categories in filterAndSortProducts', () => {
+  const dairyProduct: Product = {
+    ...sampleProducts[0],
+    id: 'd1',
+    category: 'Dairy',
+  };
+  const matches = filterAndSortProducts([dairyProduct], sampleFarmers, {
+    category: 'Milk & Dairy',
+  });
+  assert.equal(matches.length, 1);
+});

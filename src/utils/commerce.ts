@@ -51,16 +51,30 @@ export const COUPON_RULES: Record<string, CouponRule> = {
 
 export function getUnitMultiplier(baseUnit: UnitType, selectedUnit: UnitType): number {
   if (baseUnit === selectedUnit) return 1;
-  if (baseUnit === 'kg' && selectedUnit === 'g') return 0.5; // 500 g pack
-  if (baseUnit === 'g' && selectedUnit === 'kg') return 2; // 2x 500g = 1 kg
+  // Weight conversions
+  if (baseUnit === 'kg' && selectedUnit === 'g') return 0.5;
+  if (baseUnit === 'kg' && selectedUnit === '250g') return 0.25;
+  if (baseUnit === 'g' && selectedUnit === 'kg') return 2;
+  if (baseUnit === 'g' && selectedUnit === '250g') return 0.5;
+  if (baseUnit === '250g' && selectedUnit === 'g') return 2;
+  if (baseUnit === '250g' && selectedUnit === 'kg') return 4;
+  // Volume conversions
+  if (baseUnit === '1L' && selectedUnit === '500ml') return 0.5;
+  if (baseUnit === '500ml' && selectedUnit === '1L') return 2;
+  // Count / bunch conversions
   if (baseUnit === 'bunch' && selectedUnit === 'piece') return 0.6;
   if (baseUnit === 'piece' && selectedUnit === 'bunch') return 2.5;
+  if (baseUnit === 'piece' && selectedUnit === 'g') return 0.5;
+  if (baseUnit === 'piece' && selectedUnit === '250g') return 0.5;
   return 1;
 }
 
 export function getUnitDisplayLabel(baseUnit: UnitType, selectedUnit: UnitType): string {
+  if (selectedUnit === '250g') return '250 g';
   if (selectedUnit === 'g') return '500 g';
   if (selectedUnit === 'kg') return '1 kg';
+  if (selectedUnit === '500ml') return '500 ml';
+  if (selectedUnit === '1L') return '1 L';
   if (selectedUnit === 'bunch') return '1 bunch';
   if (selectedUnit === 'piece') return baseUnit === 'piece' ? '1 unit' : '1 piece';
   return `1 ${selectedUnit}`;
@@ -177,6 +191,28 @@ export interface ProductFilterOptions {
   sortBy?: 'popular' | 'newest' | 'price_asc' | 'price_desc' | 'rating';
 }
 
+export function matchesCategory(product: Product, category: Category | 'All'): boolean {
+  if (category === 'All') return true;
+  if (category === 'Organic') return product.organic;
+  if (category === 'Milk & Dairy') return product.category === 'Milk & Dairy' || product.category === 'Dairy';
+  if (category === 'Dairy') return product.category === 'Dairy' || product.category === 'Milk & Dairy';
+  if (category === 'Organic Snacks') return product.category === 'Organic Snacks' || product.category === 'Snacks';
+  if (category === 'Snacks') return product.category === 'Snacks' || product.category === 'Organic Snacks';
+  if (category === 'Spices & Masalas') return product.category === 'Spices & Masalas' || product.category === 'Herbs';
+  if (category === 'Honey & Natural Sweeteners') {
+    return product.category === 'Honey & Natural Sweeteners' || product.category === 'Grocery';
+  }
+  return product.category === category;
+}
+
+export function getDiscountPercent(product: Product): number {
+  if (product.discountPercent && product.discountPercent > 0) return product.discountPercent;
+  if (product.mrpInr > product.priceInr && product.mrpInr > 0) {
+    return Math.round(((product.mrpInr - product.priceInr) / product.mrpInr) * 100);
+  }
+  return 0;
+}
+
 export function filterAndSortProducts(
   products: Product[],
   farmers: Farmer[],
@@ -188,11 +224,7 @@ export function filterAndSortProducts(
   let list = products.filter((p) => {
     if (!p.active || p.moderationStatus !== 'approved') return false;
     if (options.category && options.category !== 'All') {
-      if (options.category === 'Organic') {
-        if (!p.organic) return false;
-      } else if (p.category !== options.category) {
-        return false;
-      }
+      if (!matchesCategory(p, options.category)) return false;
     }
     if (options.organicOnly && !p.organic) return false;
     if (typeof options.maxPriceInr === 'number' && p.priceInr > options.maxPriceInr) return false;
@@ -243,15 +275,24 @@ export function filterAndSortProducts(
 const VALID_CATEGORIES = new Set<Category>([
   'Fruits',
   'Vegetables',
+  'Milk & Dairy',
+  'Organic Grains & Pulses',
+  'Dry Fruits & Nuts',
+  'Organic Oils',
+  'Honey & Natural Sweeteners',
+  'Spices & Masalas',
+  'Healthy Breakfast',
+  'Organic Snacks',
+  'Beverages',
+  'Natural & Daily Essentials',
   'Dairy',
   'Grocery',
   'Organic',
   'Herbs',
   'Snacks',
-  'Beverages',
 ]);
 
-const VALID_UNITS = new Set<UnitType>(['kg', 'g', 'piece', 'bunch']);
+const VALID_UNITS = new Set<UnitType>(['250g', 'g', 'kg', '500ml', '1L', 'piece', 'bunch']);
 
 export interface CsvParseResult {
   products: Array<{

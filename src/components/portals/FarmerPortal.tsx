@@ -522,7 +522,7 @@ export function FarmerPortal({
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
                         <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[var(--f2h-border)]" style={{ backgroundColor: p.bgTone }}>
-                          <ProduceIllustration visualKey={p.visualKey} imageUrl={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
+                          <ProduceIllustration productId={p.id} visualKey={p.visualKey} imageUrl={p.imageUrl} alt={p.name} className="w-full h-full object-cover" />
                         </div>
                         <div className="space-y-0.5">
                           <div className="font-semibold text-[var(--f2h-ink)]">{p.name}</div>

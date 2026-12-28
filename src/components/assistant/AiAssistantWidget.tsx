@@ -206,7 +206,7 @@ export function AiAssistantWidget({
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open Fam2Home AI Assistant"
-          className="btn-primary-green fixed bottom-5 end-5 z-40 min-h-[52px] px-4 rounded-full bg-[#2E7D32] hover:bg-[#256628] text-white shadow-xl border border-white/20 flex items-center gap-2 cursor-pointer"
+          className="btn-primary-green fixed bottom-[76px] md:bottom-5 end-4 md:end-5 z-40 min-h-[48px] md:min-h-[52px] px-3.5 md:px-4 rounded-full bg-[#2E7D32] hover:bg-[#256628] text-white shadow-xl border border-white/20 flex items-center gap-2 cursor-pointer"
         >
           <Sparkles className="w-5 h-5" aria-hidden="true" />
           <span className="text-sm font-bold hidden sm:inline">AI Assistant</span>
