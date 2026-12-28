@@ -88,8 +88,8 @@ export function Header({
   const roles: Array<{ id: AppRole; label: string; protectedRole?: AuthRole }> = [
     { id: 'customer', label: 'Storefront' },
     { id: 'farmer', label: 'Farmer Portal', protectedRole: 'farmer' },
-    { id: 'admin', label: 'Admin Panel', protectedRole: 'admin' },
     { id: 'delivery', label: 'Delivery Partner', protectedRole: 'delivery' },
+    { id: 'admin', label: 'Admin Panel', protectedRole: 'admin' },
     { id: 'design', label: 'Design System' },
   ];
 

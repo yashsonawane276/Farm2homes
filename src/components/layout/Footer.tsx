@@ -126,13 +126,13 @@ export function Footer({
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onRoleChange('admin')} className="hover:text-[#2E7D32] cursor-pointer">
-                  Admin Panel
+                <button type="button" onClick={() => onRoleChange('delivery')} className="hover:text-[#2E7D32] cursor-pointer">
+                  Delivery Partner View
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => onRoleChange('delivery')} className="hover:text-[#2E7D32] cursor-pointer">
-                  Delivery Partner View
+                <button type="button" onClick={() => onRoleChange('admin')} className="hover:text-[#2E7D32] cursor-pointer">
+                  Admin Panel
                 </button>
               </li>
               <li>
