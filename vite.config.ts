@@ -5,7 +5,7 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(({command}) => {
-  const base = process.env.VITE_BASE_PATH || (command === 'build' ? '/Farm2homes/' : '/');
+  const base = '/';process.env.VITE_BASE_PATH || (command === 'build' ? '/Farm2homes/' : '/');
   return {
     base,
     plugins: [
