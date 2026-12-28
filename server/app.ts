@@ -2,13 +2,14 @@
  * ============================================================================
  * SECTION: EXPRESS APP & ROUTE REGISTRATION
  * FILE:    server/app.ts
- * PURPOSE: Central factory attaching security headers, JSON parser (2mb), and every REST API router.
- * API/ENV: /api/health, /api/auth, /api/suggestions, /api/payments, /api/state
+ * PURPOSE: Central factory attaching security headers, rate limits, JSON parser (2mb), optional CORS allowlist, and REST API routers.
+ * API/ENV: /api/health, /api/auth, /api/suggestions, /api/assistant, /api/payments, /api/state
  * EDIT:    Register any new backend API router in this file.
  * ============================================================================
  */
 import express from 'express';
 import { securityHeaders } from './middleware/security.ts';
+import { createRateLimiter } from './middleware/rateLimit.ts';
 import { healthRouter } from './routes/healthRoutes.ts';
 import { authRouter } from './routes/authRoutes.ts';
 import { suggestionsRouter } from './routes/suggestionsRoutes.ts';
@@ -19,6 +20,7 @@ import { stateRouter } from './routes/stateRoutes.ts';
 export function createApp(): express.Express {
   const app = express();
 
+  app.disable('x-powered-by');
   app.use(securityHeaders);
   app.use(express.json({ limit: '2mb' }));
 
@@ -46,10 +48,25 @@ export function createApp(): express.Express {
     });
   }
 
+  const authRateLimit = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 30,
+    message: 'Too many authentication attempts. Please wait a minute and try again.',
+  });
+
+  const aiRateLimit = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 25,
+    message: 'Too many AI requests. Please wait a moment before sending another prompt.',
+  });
+
   app.use('/api/health', healthRouter);
+  app.use('/api/auth/login', authRateLimit);
+  app.use('/api/auth/register', authRateLimit);
+  app.use('/api/auth/claim-admin', authRateLimit);
   app.use('/api/auth', authRouter);
-  app.use('/api/suggestions', suggestionsRouter);
-  app.use('/api/assistant', assistantRouter);
+  app.use('/api/suggestions', aiRateLimit, suggestionsRouter);
+  app.use('/api/assistant', aiRateLimit, assistantRouter);
   app.use('/api/payments', paymentRouter);
   app.use('/api/state', stateRouter);
 

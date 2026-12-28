@@ -97,7 +97,7 @@ export function Header({
     <>
       {/* Main Desktop-First Website Navigation Bar */}
       <header className="sticky top-0 z-40 bg-[var(--f2h-surface)]/95 backdrop-blur border-b border-[var(--f2h-border)]">
-        <div className="max-w-7xl mx-auto h-16 px-4 sm:px-6 flex items-center justify-between gap-4 lg:gap-8">
+        <div className="max-w-7xl mx-auto h-16 sm:h-[72px] lg:h-[78px] px-4 sm:px-5 lg:px-6 flex items-center justify-between gap-2 sm:gap-3 lg:gap-8">
           {/* Zone 1: Brand mark */}
           <button
             type="button"
@@ -106,7 +106,7 @@ export function Header({
               onNavigate('home');
               setMobileMenuOpen(false);
             }}
-            className="btn-tactile flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer rounded-lg focus-visible:outline-2"
+            className="btn-tactile flex items-center gap-2 sm:gap-2.5 lg:gap-3 shrink-0 whitespace-nowrap cursor-pointer rounded-lg focus-visible:outline-2"
             aria-label="Fam2Home Home"
           >
             {/*
@@ -117,9 +117,11 @@ export function Header({
             <img
               src={resolveAssetUrl('assets/farmtohome/fam2home-logo.png')}
               alt="Fam2Home logo"
-              className="w-9 h-9 object-contain rounded-lg bg-white p-0.5 shrink-0 shadow-xs"
+              width={512}
+              height={423}
+              className="h-11 sm:h-[50px] lg:h-[58px] w-auto aspect-[512/423] max-w-none object-contain shrink-0 dark:bg-white/95 dark:rounded-xl dark:px-1.5 dark:py-0.5"
             />
-            <span className="text-xl font-extrabold tracking-tight text-[#1F2A24] dark:text-[#EDF3EE]">
+            <span className="text-lg sm:text-xl lg:text-[22px] font-extrabold tracking-tight leading-none text-[#1F2A24] dark:text-[#EDF3EE]">
               Fam<span className="text-[#FF6B1A]">2</span>Home
             </span>
           </button>
@@ -127,7 +129,7 @@ export function Header({
           {/* Zone 2: Primary website links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
+            className="hidden md:flex items-center md:gap-4 lg:gap-6 text-sm font-medium"
           >
             {navItems.map((item) => {
               const active = role === 'customer' && page === item.id;
@@ -159,16 +161,16 @@ export function Header({
                 type="button"
                 onClick={() => onLogoutRole(activeAuthUser.role)}
                 title={`Signed in as ${activeAuthUser.email} — Click to log out`}
-                className="btn-tactile hidden sm:inline-flex min-h-[40px] items-center gap-1.5 px-3.5 rounded-xl border border-[var(--f2h-border)] bg-[var(--f2h-surface)] hover:border-[#C62828]/50 hover:text-[#C62828] text-xs font-semibold text-[var(--f2h-ink)] whitespace-nowrap cursor-pointer"
+                className="btn-tactile hidden sm:inline-flex min-h-[40px] items-center gap-1.5 px-2.5 lg:px-3.5 rounded-xl border border-[var(--f2h-border)] bg-[var(--f2h-surface)] hover:border-[#C62828]/50 hover:text-[#C62828] text-xs font-semibold text-[var(--f2h-ink)] whitespace-nowrap cursor-pointer"
               >
-                <span className="max-w-[100px] truncate">{activeAuthUser.name.split(' ')[0]}</span>
+                <span className="max-w-[90px] lg:max-w-[100px] truncate">{activeAuthUser.name.split(' ')[0]}</span>
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             ) : (
               <button
                 type="button"
                 onClick={onOpenCustomerLogin}
-                className="btn-tactile hidden sm:inline-flex min-h-[40px] items-center gap-1.5 px-3.5 rounded-xl border border-[var(--f2h-border)] bg-[var(--f2h-surface)] hover:border-[#2E7D32] hover:text-[#2E7D32] text-xs font-semibold text-[var(--f2h-ink)] whitespace-nowrap cursor-pointer"
+                className="btn-tactile hidden sm:inline-flex min-h-[40px] items-center gap-1.5 px-2.5 lg:px-3.5 rounded-xl border border-[var(--f2h-border)] bg-[var(--f2h-surface)] hover:border-[#2E7D32] hover:text-[#2E7D32] text-xs font-semibold text-[var(--f2h-ink)] whitespace-nowrap cursor-pointer"
               >
                 <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Sign In</span>
@@ -183,10 +185,10 @@ export function Header({
                 setMobileMenuOpen(false);
               }}
               aria-label={`Open cart with ${cartCount} items`}
-              className="btn-primary-green min-h-[42px] inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-[#2E7D32] hover:bg-[#256628] text-white text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+              className="btn-primary-green min-h-[42px] inline-flex items-center gap-1.5 lg:gap-2 px-3 lg:px-4 py-2 rounded-xl bg-[#2E7D32] hover:bg-[#256628] text-white text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
             >
               <ShoppingBasket className="w-4 h-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Basket</span>
+              <span className="hidden lg:inline">Basket</span>
               <span
                 className={`inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#FF6B1A] text-white text-xs font-bold tabular-nums ${
                   cartBadgePop ? 'animate-badge-pop' : ''

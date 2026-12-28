@@ -56,7 +56,7 @@ export function Footer({
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-3">
               {/*
                 PICTURE SECTION: Footer Brand Logo
                 File path: /public/assets/farmtohome/fam2home-logo.png
@@ -64,9 +64,11 @@ export function Footer({
               <img
                 src={resolveAssetUrl('assets/farmtohome/fam2home-logo.png')}
                 alt="Fam2Home"
-                className="w-10 h-10 object-contain rounded-lg bg-white p-0.5"
+                width={512}
+                height={423}
+                className="h-12 sm:h-14 w-auto aspect-[512/423] max-w-none object-contain shrink-0 dark:bg-white/95 dark:rounded-xl dark:px-1.5 dark:py-1"
               />
-              <span className="text-xl font-extrabold text-[var(--f2h-ink)]">
+              <span className="text-xl font-extrabold tracking-tight leading-none text-[var(--f2h-ink)]">
                 Fam<span className="text-[#FF6B1A]">2</span>Home
               </span>
             </div>

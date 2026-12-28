@@ -1,0 +1,23 @@
+{
+  "name": "Fam2Home — Fresh from Farmers, Direct to Your Home",
+  "short_name": "Fam2Home",
+  "description": "Direct farm-to-household organic produce marketplace connecting local farmers with families.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F9FBF9",
+  "theme_color": "#2E7D32",
+  "icons": [
+    {
+      "src": "assets/farmtohome/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/farmtohome/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

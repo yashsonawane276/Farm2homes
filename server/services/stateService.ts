@@ -13,13 +13,39 @@ import { appState, orders, products } from '../../src/db/schema.ts';
 
 const MARKETPLACE_SCOPE = 'marketplace';
 
+const ALLOWED_STATE_KEYS = new Set([
+  'products',
+  'farmers',
+  'orders',
+  'banners',
+  'reviews',
+  'tickets',
+  'deliveryTasks',
+  'subscriptions',
+  'notifications',
+  'addresses',
+  'wishlist',
+  'cart',
+  'savedForLater',
+  'coinsBalance',
+  'followedFarmers',
+  'couponCode',
+  'pinCode',
+  'locale',
+  'regionCode',
+]);
+
 interface RawProduct {
   id?: unknown;
   name?: unknown;
   category?: unknown;
   price?: unknown;
+  priceInr?: unknown;
   unit?: unknown;
+  unitLabel?: unknown;
+  baseUnit?: unknown;
   stockQty?: unknown;
+  stock?: unknown;
   farmerId?: unknown;
   organic?: unknown;
 }
@@ -28,10 +54,29 @@ interface RawOrder {
   id?: unknown;
   status?: unknown;
   total?: unknown;
+  totalInr?: unknown;
   currency?: unknown;
   paymentMethod?: unknown;
   transactionRef?: unknown;
   customerEmail?: unknown;
+}
+
+function readFiniteNumber(primary: unknown, fallback: unknown, defaultValue = 0): number {
+  const first = Number(primary);
+  if (primary !== undefined && primary !== null && Number.isFinite(first)) return first;
+  const second = Number(fallback);
+  if (fallback !== undefined && fallback !== null && Number.isFinite(second)) return second;
+  return defaultValue;
+}
+
+function sanitizePayload(raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (ALLOWED_STATE_KEYS.has(key)) {
+      out[key] = value;
+    }
+  }
+  return out;
 }
 
 export async function loadMarketplaceState(): Promise<{ payload: Record<string, unknown> | null; updatedAt: string | null }> {
@@ -63,10 +108,12 @@ export async function loadMarketplaceState(): Promise<{ payload: Record<string, 
 }
 
 export async function saveMarketplaceState(
-  payload: Record<string, unknown>,
+  rawPayload: Record<string, unknown>,
   actorEmail?: string,
 ): Promise<{ ok: boolean; updatedAt: string }> {
   const now = new Date();
+  const payload = sanitizePayload(rawPayload);
+
   try {
     await db
       .insert(appState)
@@ -86,16 +133,33 @@ export async function saveMarketplaceState(
     if (Array.isArray(payload.products)) {
       for (const item of payload.products as RawProduct[]) {
         if (!item || typeof item.id !== 'string' || typeof item.name !== 'string') continue;
+        // Support both frontend Product fields (priceInr, stock, unitLabel/baseUnit)
+        // and legacy normalized fields (price, stockQty, unit).
+        const resolvedPrice = Math.max(0, readFiniteNumber(item.priceInr, item.price, 0));
+        const resolvedStock = Math.max(0, Math.round(readFiniteNumber(item.stock, item.stockQty, 0)));
+        const resolvedUnit =
+          typeof item.unitLabel === 'string' && item.unitLabel.trim()
+            ? item.unitLabel.trim()
+            : typeof item.unit === 'string' && item.unit.trim()
+              ? item.unit.trim()
+              : typeof item.baseUnit === 'string' && item.baseUnit.trim()
+                ? item.baseUnit.trim()
+                : '1 kg';
+        const resolvedCategory =
+          typeof item.category === 'string' && item.category.trim() ? item.category.trim() : 'Produce';
+        const resolvedFarmerId =
+          typeof item.farmerId === 'string' && item.farmerId.trim() ? item.farmerId.trim() : 'unknown';
+
         await db
           .insert(products)
           .values({
             id: item.id,
             name: item.name,
-            category: typeof item.category === 'string' ? item.category : 'Produce',
-            price: Number.isFinite(Number(item.price)) ? Number(item.price) : 0,
-            unit: typeof item.unit === 'string' ? item.unit : '1 kg',
-            stockQty: Number.isFinite(Number(item.stockQty)) ? Math.max(0, Math.round(Number(item.stockQty))) : 0,
-            farmerId: typeof item.farmerId === 'string' ? item.farmerId : 'unknown',
+            category: resolvedCategory,
+            price: resolvedPrice,
+            unit: resolvedUnit,
+            stockQty: resolvedStock,
+            farmerId: resolvedFarmerId,
             organic: Boolean(item.organic),
             data: item,
             updatedAt: now,
@@ -104,11 +168,11 @@ export async function saveMarketplaceState(
             target: products.id,
             set: {
               name: item.name,
-              category: typeof item.category === 'string' ? item.category : 'Produce',
-              price: Number.isFinite(Number(item.price)) ? Number(item.price) : 0,
-              unit: typeof item.unit === 'string' ? item.unit : '1 kg',
-              stockQty: Number.isFinite(Number(item.stockQty)) ? Math.max(0, Math.round(Number(item.stockQty))) : 0,
-              farmerId: typeof item.farmerId === 'string' ? item.farmerId : 'unknown',
+              category: resolvedCategory,
+              price: resolvedPrice,
+              unit: resolvedUnit,
+              stockQty: resolvedStock,
+              farmerId: resolvedFarmerId,
               organic: Boolean(item.organic),
               data: item,
               updatedAt: now,
@@ -120,14 +184,25 @@ export async function saveMarketplaceState(
     if (Array.isArray(payload.orders)) {
       for (const item of payload.orders as RawOrder[]) {
         if (!item || typeof item.id !== 'string') continue;
+        // Support both frontend Order totalInr and legacy total fields.
+        const resolvedTotal = Math.max(0, readFiniteNumber(item.totalInr, item.total, 0));
+        const resolvedStatus =
+          typeof item.status === 'string' && item.status.trim() ? item.status.trim() : 'placed';
+        const resolvedCurrency =
+          typeof item.currency === 'string' && item.currency.trim() ? item.currency.trim() : 'INR';
+        const resolvedPaymentMethod =
+          typeof item.paymentMethod === 'string' && item.paymentMethod.trim()
+            ? item.paymentMethod.trim()
+            : 'UPI';
+
         await db
           .insert(orders)
           .values({
             id: item.id,
-            status: typeof item.status === 'string' ? item.status : 'Placed',
-            total: Number.isFinite(Number(item.total)) ? Number(item.total) : 0,
-            currency: typeof item.currency === 'string' ? item.currency : 'INR',
-            paymentMethod: typeof item.paymentMethod === 'string' ? item.paymentMethod : 'UPI',
+            status: resolvedStatus,
+            total: resolvedTotal,
+            currency: resolvedCurrency,
+            paymentMethod: resolvedPaymentMethod,
             transactionRef: typeof item.transactionRef === 'string' ? item.transactionRef : null,
             customerEmail:
               typeof item.customerEmail === 'string'
@@ -139,10 +214,10 @@ export async function saveMarketplaceState(
           .onConflictDoUpdate({
             target: orders.id,
             set: {
-              status: typeof item.status === 'string' ? item.status : 'Placed',
-              total: Number.isFinite(Number(item.total)) ? Number(item.total) : 0,
-              currency: typeof item.currency === 'string' ? item.currency : 'INR',
-              paymentMethod: typeof item.paymentMethod === 'string' ? item.paymentMethod : 'UPI',
+              status: resolvedStatus,
+              total: resolvedTotal,
+              currency: resolvedCurrency,
+              paymentMethod: resolvedPaymentMethod,
               transactionRef: typeof item.transactionRef === 'string' ? item.transactionRef : null,
               data: item,
               updatedAt: now,

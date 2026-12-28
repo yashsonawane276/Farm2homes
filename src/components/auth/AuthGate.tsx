@@ -41,18 +41,22 @@ const SHORT_TAB_LABELS: Record<AuthRole, string> = {
 
 function BrandLockup({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-2.5 text-white">
-      <img
-        src={resolveAssetUrl('assets/farmtohome/fam2home-logo.png')}
-        alt="Fam2Home logo"
-        className={`${compact ? 'w-9 h-9' : 'w-10 h-10'} object-contain rounded-xl bg-white p-0.5 shadow-sm shrink-0`}
-      />
+    <div className="flex items-center gap-3 text-white">
+      <div className="bg-white/95 rounded-2xl px-2 py-1.5 shadow-sm shrink-0 flex items-center justify-center">
+        <img
+          src={resolveAssetUrl('assets/farmtohome/fam2home-logo.png')}
+          alt="Fam2Home logo"
+          width={512}
+          height={423}
+          className={`${compact ? 'h-9 sm:h-10' : 'h-10 sm:h-12'} w-auto aspect-[512/423] max-w-none object-contain`}
+        />
+      </div>
       <div className="min-w-0">
-        <div className={`${compact ? 'text-lg' : 'text-xl'} font-extrabold tracking-tight leading-none whitespace-nowrap`}>
+        <div className={`${compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-[22px]'} font-extrabold tracking-tight leading-none whitespace-nowrap`}>
           Fam<span className="text-[#FF8F00]">2</span>Home
         </div>
         {!compact && (
-          <p className="text-xs text-white/80 mt-1 truncate">
+          <p className="text-xs text-white/85 mt-1 truncate">
             Fresh from farmers, direct to your home.
           </p>
         )}

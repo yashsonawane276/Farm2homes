@@ -181,7 +181,7 @@ export function AdminPanel({
               <div key={k.label} className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-5">
                 <div className="text-xs font-semibold text-[var(--f2h-ink-muted)]">{k.label}</div>
                 <div className="text-2xl font-extrabold text-[var(--f2h-ink)] mt-1 tabular-nums">{k.value}</div>
-                <div className="text-xs text-[#2E7D32] mt-1">{k.sub}</div>
+                <div className="text-xs text-[#2E7D32] dark:text-[#81C784] mt-1">{k.sub}</div>
               </div>
             ))}
           </div>
@@ -432,49 +432,55 @@ export function AdminPanel({
 
       {tab === 'orders' && (
         <div className="space-y-3">
-          {orders.map((o) => (
-            <div key={o.id} className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-mono font-bold text-sm text-[#2E7D32]">{o.id}</div>
-                <div className="text-xs text-[var(--f2h-ink-muted)]">
-                  {o.address.recipient} · Status: <strong className="capitalize">{o.status.replace(/_/g, ' ')}</strong> · Refund: {o.refundStatus ?? 'none'}
+          {orders.length === 0 ? (
+            <div className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-8 text-center text-sm text-[var(--f2h-ink-muted)]">
+              No marketplace orders recorded yet.
+            </div>
+          ) : (
+            orders.map((o) => (
+              <div key={o.id} className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-mono font-bold text-sm text-[#2E7D32] dark:text-[#81C784]">{o.id}</div>
+                  <div className="text-xs text-[var(--f2h-ink-muted)]">
+                    {o.address.recipient} · Status: <strong className="capitalize text-[var(--f2h-ink)]">{o.status.replace(/_/g, ' ')}</strong> · Refund: {o.refundStatus ?? 'none'}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="font-bold tabular-nums">{formatMoney(o.totalInr, region)}</span>
+                  {o.refundStatus !== 'refunded' && (
+                    <button
+                      type="button"
+                      onClick={() => onProcessRefund(o.id)}
+                      className="btn-tactile min-h-[38px] px-3.5 rounded-lg border border-[#C62828]/40 text-[#C62828] dark:text-[#FCA5A5] hover:bg-[#FEF2F2] dark:hover:bg-[#3A1B1B] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                    >
+                      Issue Refund
+                    </button>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span className="font-bold tabular-nums">{formatMoney(o.totalInr, region)}</span>
-                {o.refundStatus !== 'refunded' && (
-                  <button
-                    type="button"
-                    onClick={() => onProcessRefund(o.id)}
-                    className="min-h-[38px] px-3.5 rounded-lg border border-[#C62828]/40 text-[#C62828] text-xs font-semibold cursor-pointer"
-                  >
-                    Issue Refund
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       )}
 
       {tab === 'users' && (
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-[var(--f2h-ink-muted)]">
+            <p className="text-xs text-[var(--f2h-ink-muted)] tabular-nums">
               Live registered accounts stored in PostgreSQL ({registeredUsers.length})
             </p>
             <button
               type="button"
               onClick={loadUsers}
               disabled={usersLoading}
-              className="min-h-[34px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-[var(--f2h-border)] bg-[var(--f2h-surface)] text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="btn-tactile min-h-[34px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-[var(--f2h-border)] bg-[var(--f2h-surface)] text-xs font-semibold cursor-pointer disabled:opacity-60 whitespace-nowrap"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${usersLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
               Refresh
             </button>
           </div>
           {usersError && (
-            <div role="alert" className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-2.5 text-xs font-medium text-[#B91C1C]">
+            <div role="alert" className="rounded-xl bg-[#FEF2F2] dark:bg-[#3A1B1B] border border-[#FECACA] dark:border-[#7F1D1D] px-4 py-2.5 text-xs font-medium text-[#B91C1C] dark:text-[#FCA5A5]">
               {usersError}
             </div>
           )}

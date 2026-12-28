@@ -218,7 +218,7 @@ export function FarmerPortal({
                 <div className="text-2xl font-extrabold text-[var(--f2h-ink)] mt-1 tabular-nums">
                   {kpi.value}
                 </div>
-                <div className="text-xs text-[#2E7D32] mt-1">{kpi.note}</div>
+                <div className="text-xs text-[#2E7D32] dark:text-[#81C784] mt-1">{kpi.note}</div>
               </div>
             ))}
           </div>
@@ -280,10 +280,10 @@ export function FarmerPortal({
                       className="rounded-xl bg-[#FFF8E1] dark:bg-[#332B15] p-3 flex items-center justify-between gap-2 text-sm"
                     >
                       <span className="inline-flex items-center gap-2 font-medium text-[var(--f2h-ink)]">
-                        <AlertCircle className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
+                        <AlertCircle className="w-4 h-4 text-[#B45309] dark:text-[#FCD34D] shrink-0" aria-hidden="true" />
                         {p.name}
                       </span>
-                      <span className="font-mono text-xs font-bold text-[#B45309] tabular-nums">
+                      <span className="font-mono text-xs font-bold text-[#B45309] dark:text-[#FCD34D] tabular-nums whitespace-nowrap">
                         {p.stock} left
                       </span>
                     </li>

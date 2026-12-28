@@ -43,6 +43,7 @@ export function DeliveryPartnerView({
   const [online, setOnline] = useState(true);
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
   const [focusedOrderId, setFocusedOrderId] = useState<string | null>(null);
+  const [taskFilter, setTaskFilter] = useState<'all' | 'active' | 'delivered'>('all');
 
   // Real browser geolocation tracking state (never fakes GPS coordinates)
   const [gpsActive, setGpsActive] = useState(false);
@@ -129,6 +130,12 @@ export function DeliveryPartnerView({
   );
 
   const activeStopsCount = tasks.filter((t) => t.stage !== 'delivered').length;
+  const completedStopsCount = tasks.filter((t) => t.stage === 'delivered').length;
+  const filteredTasks = useMemo(() => {
+    if (taskFilter === 'active') return tasks.filter((t) => t.stage !== 'delivered');
+    if (taskFilter === 'delivered') return tasks.filter((t) => t.stage === 'delivered');
+    return tasks;
+  }, [tasks, taskFilter]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
@@ -177,7 +184,7 @@ export function DeliveryPartnerView({
       {gpsError && (
         <div
           role="alert"
-          className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3 text-xs sm:text-sm text-[#B91C1C] flex items-start gap-2.5"
+          className="rounded-xl bg-[#FEF2F2] dark:bg-[#3A1B1B] border border-[#FECACA] dark:border-[#7F1D1D] px-4 py-3 text-xs sm:text-sm text-[#B91C1C] dark:text-[#FCA5A5] flex items-start gap-2.5"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
           <span>{gpsError}</span>
@@ -185,7 +192,7 @@ export function DeliveryPartnerView({
       )}
 
       {gpsActive && gpsPosition && (
-        <div className="rounded-xl bg-[var(--f2h-primary-light)] border border-[#2E7D32]/25 px-4 py-2.5 text-xs text-[#2E7D32] flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-xl bg-[var(--f2h-primary-light)] border border-[#2E7D32]/25 px-4 py-2.5 text-xs text-[#2E7D32] dark:text-[#81C784] flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2 font-semibold">
             <LocateFixed className="w-4 h-4" aria-hidden="true" />
             Live GPS active ({gpsPosition.lat.toFixed(4)}, {gpsPosition.lng.toFixed(4)})
@@ -200,7 +207,7 @@ export function DeliveryPartnerView({
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-5">
           <div className="text-xs font-semibold text-[var(--f2h-ink-muted)] inline-flex items-center gap-1.5">
-            <Wallet className="w-4 h-4 text-[#2E7D32]" aria-hidden="true" />
+            <Wallet className="w-4 h-4 text-[#2E7D32] dark:text-[#81C784]" aria-hidden="true" />
             Today's Earnings
           </div>
           <div className="text-2xl font-extrabold text-[var(--f2h-ink)] mt-1 tabular-nums">
@@ -214,8 +221,10 @@ export function DeliveryPartnerView({
           </div>
         </div>
         <div className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-5">
-          <div className="text-xs font-semibold text-[var(--f2h-ink-muted)]">On-Time Rating</div>
-          <div className="text-2xl font-extrabold text-[#2E7D32] mt-1 tabular-nums">4.9 ★</div>
+          <div className="text-xs font-semibold text-[var(--f2h-ink-muted)]">Completed Deliveries</div>
+          <div className="text-2xl font-extrabold text-[#2E7D32] dark:text-[#81C784] mt-1 tabular-nums">
+            {completedStopsCount}
+          </div>
         </div>
       </div>
 
@@ -274,93 +283,144 @@ export function DeliveryPartnerView({
           )}
         </div>
 
-        {/* Assigned Tasks */}
+        {/* Assigned Tasks & Delivery History */}
         <div className="lg:col-span-6 space-y-4">
-          {tasks.map((task) => {
-            const inputVal = otpInputs[task.orderId] ?? '';
-            const isFocused = focusedOrderId === task.orderId;
-            return (
-              <div
-                key={task.orderId}
-                className={`rounded-2xl bg-[var(--f2h-surface)] border p-5 space-y-4 transition-colors ${
-                  isFocused ? 'border-[#2E7D32] shadow-sm' : 'border-[var(--f2h-border)]'
-                }`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-sm text-[#2E7D32]">{task.orderId}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[var(--f2h-ink)]">Deliveries</h2>
+            <div
+              role="tablist"
+              aria-label="Filter deliveries"
+              className="inline-flex p-1 rounded-xl bg-[var(--f2h-surface-muted)] border border-[var(--f2h-border)] text-xs font-semibold"
+            >
+              {(
+                [
+                  { id: 'all', label: `All (${tasks.length})` },
+                  { id: 'active', label: `Active (${activeStopsCount})` },
+                  { id: 'delivered', label: `History (${completedStopsCount})` },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={taskFilter === item.id}
+                  onClick={() => setTaskFilter(item.id)}
+                  className={`min-h-[32px] px-3 rounded-lg whitespace-nowrap cursor-pointer transition-colors ${
+                    taskFilter === item.id
+                      ? 'bg-[var(--f2h-surface)] text-[#2E7D32] dark:text-[#81C784] shadow-xs'
+                      : 'text-[var(--f2h-ink-muted)] hover:text-[var(--f2h-ink)]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filteredTasks.length === 0 ? (
+            <div className="rounded-2xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] p-8 text-center space-y-1.5">
+              <p className="text-sm font-semibold text-[var(--f2h-ink)]">
+                {taskFilter === 'delivered'
+                  ? 'No completed deliveries yet'
+                  : taskFilter === 'active'
+                    ? 'All assigned stops are completed'
+                    : 'No delivery tasks assigned'}
+              </p>
+              <p className="text-xs text-[var(--f2h-ink-muted)]">
+                {taskFilter === 'delivered'
+                  ? 'Completed OTP handovers will appear in your history here.'
+                  : 'New pickups will appear automatically as orders are dispatched.'}
+              </p>
+            </div>
+          ) : (
+            filteredTasks.map((task) => {
+              const inputVal = otpInputs[task.orderId] ?? '';
+              const isFocused = focusedOrderId === task.orderId;
+              return (
+                <div
+                  key={task.orderId}
+                  className={`rounded-2xl bg-[var(--f2h-surface)] border p-5 space-y-4 transition-colors ${
+                    isFocused ? 'border-[#2E7D32] shadow-sm' : 'border-[var(--f2h-border)]'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-sm text-[#2E7D32] dark:text-[#81C784]">
+                          {task.orderId}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setFocusedOrderId(task.orderId)}
+                          className="text-[11px] font-semibold text-[#1565C0] dark:text-[#93C5FD] hover:underline cursor-pointer"
+                        >
+                          Show on map
+                        </button>
+                      </div>
+                      <div className="text-sm font-semibold text-[var(--f2h-ink)] mt-1 inline-flex items-center gap-1.5">
+                        <MapPin className="w-4 h-4 text-[#FF6B1A] shrink-0" aria-hidden="true" />
+                        {task.dropAddress}
+                      </div>
+                      <div className="text-xs text-[var(--f2h-ink-muted)] mt-1 tabular-nums">
+                        Pickup: {task.pickupFarm} · {task.distanceKm} km · ETA {task.etaMinutes} min · Pay: {formatMoney(task.payoutInr, region)}
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold capitalize px-3 py-1 rounded-lg bg-[var(--f2h-primary-light)] text-[#2E7D32] dark:text-[#81C784] whitespace-nowrap">
+                      {task.stage.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  {task.stage === 'assigned' && (
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        onClick={() => setFocusedOrderId(task.orderId)}
-                        className="text-[11px] font-semibold text-[#1565C0] hover:underline cursor-pointer"
+                        onClick={() => onConfirmPickup(task.orderId)}
+                        className="btn-primary-green min-h-[44px] px-5 rounded-xl bg-[#2E7D32] hover:bg-[#256628] text-white text-sm font-semibold cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
                       >
-                        Show on map
+                        <QrCode className="w-4 h-4" aria-hidden="true" />
+                        Confirm Pickup (Scan QR)
                       </button>
                     </div>
-                    <div className="text-sm font-semibold text-[var(--f2h-ink)] mt-1 inline-flex items-center gap-1.5">
-                      <MapPin className="w-4 h-4 text-[#FF6B1A] shrink-0" aria-hidden="true" />
-                      {task.dropAddress}
-                    </div>
-                    <div className="text-xs text-[var(--f2h-ink-muted)] mt-1 tabular-nums">
-                      Pickup: {task.pickupFarm} · {task.distanceKm} km · ETA {task.etaMinutes} min · Pay: {formatMoney(task.payoutInr, region)}
-                    </div>
-                  </div>
-                  <span className="text-xs font-bold capitalize px-3 py-1 rounded-lg bg-[var(--f2h-primary-light)] text-[#2E7D32]">
-                    {task.stage.replace('_', ' ')}
-                  </span>
-                </div>
+                  )}
 
-                {task.stage === 'assigned' && (
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onConfirmPickup(task.orderId)}
-                      className="min-h-[44px] px-5 rounded-xl bg-[#2E7D32] text-white text-sm font-semibold cursor-pointer inline-flex items-center gap-2"
-                    >
-                      <QrCode className="w-4 h-4" aria-hidden="true" />
-                      Confirm Pickup (Scan QR)
-                    </button>
-                  </div>
-                )}
-
-                {task.stage === 'picked_up' && (
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--f2h-border)]">
-                    <input
-                      type="text"
-                      value={inputVal}
-                      onChange={(e) =>
-                        setOtpInputs((prev) => ({ ...prev, [task.orderId]: e.target.value }))
-                      }
-                      placeholder={`Enter OTP (${task.otp})`}
-                      aria-label={`Customer delivery OTP for ${task.orderId}`}
-                      className="min-h-[44px] w-44 px-3 rounded-xl bg-[var(--f2h-bg)] border border-[var(--f2h-border)] text-sm font-mono tabular-nums"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (inputVal.trim() !== task.otp) {
-                          onShowToast(`Please enter customer OTP ${task.otp} to confirm drop.`, 'error');
-                          return;
+                  {task.stage === 'picked_up' && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--f2h-border)]">
+                      <input
+                        type="text"
+                        value={inputVal}
+                        onChange={(e) =>
+                          setOtpInputs((prev) => ({ ...prev, [task.orderId]: e.target.value }))
                         }
-                        onConfirmDrop(task.orderId);
-                      }}
-                      className="min-h-[44px] px-5 rounded-xl bg-[#FF6B1A] hover:bg-[#E55A0E] text-white text-sm font-semibold cursor-pointer"
-                    >
-                      Verify OTP & Deliver
-                    </button>
-                  </div>
-                )}
+                        placeholder={`Enter OTP (${task.otp})`}
+                        aria-label={`Customer delivery OTP for ${task.orderId}`}
+                        className="min-h-[44px] w-44 px-3 rounded-xl bg-[var(--f2h-bg)] border border-[var(--f2h-border)] text-sm font-mono tabular-nums text-[var(--f2h-ink)] focus:border-[#FF6B1A] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (inputVal.trim() !== task.otp) {
+                            onShowToast(`Please enter customer OTP ${task.otp} to confirm drop.`, 'error');
+                            return;
+                          }
+                          onConfirmDrop(task.orderId);
+                        }}
+                        className="btn-primary-orange min-h-[44px] px-5 rounded-xl bg-[#FF6B1A] hover:bg-[#E55A0E] text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        Verify OTP & Deliver
+                      </button>
+                    </div>
+                  )}
 
-                {task.stage === 'delivered' && (
-                  <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#2E7D32]">
-                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    Handover verified and payout credited.
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                  {task.stage === 'delivered' && (
+                    <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#2E7D32] dark:text-[#81C784]">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      Handover verified and payout credited.
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </div>
