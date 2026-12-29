@@ -50,6 +50,8 @@ type AccountTab =
 
 export function AccountView({
   initialTab = 'profile',
+  activeTab,
+  onTabChange,
   addresses,
   orders,
   products,
@@ -72,6 +74,8 @@ export function AccountView({
   onLogout,
 }: {
   initialTab?: AccountTab;
+  activeTab?: AccountTab;
+  onTabChange?: (tab: AccountTab) => void;
   addresses: SavedAddress[];
   orders: Order[];
   products: Product[];
@@ -93,7 +97,12 @@ export function AccountView({
   onOpenLogin?: () => void;
   onLogout?: () => void;
 }) {
-  const [tab, setTab] = useState<AccountTab>(initialTab);
+  const [internalTab, setInternalTab] = useState<AccountTab>(initialTab);
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: AccountTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [ticketSubject, setTicketSubject] = useState('');
   const [ticketCat, setTicketCat] = useState('Delivery');

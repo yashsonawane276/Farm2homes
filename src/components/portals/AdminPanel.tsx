@@ -60,7 +60,11 @@ export function AdminPanel({
   onProcessRefund,
   onToggleBanner,
   onResolveTicket,
+  activeTab,
+  onTabChange,
 }: {
+  activeTab?: AdminTab;
+  onTabChange?: (tab: AdminTab) => void;
   farmers: Farmer[];
   products: Product[];
   orders: Order[];
@@ -77,7 +81,12 @@ export function AdminPanel({
   onToggleBanner: (bannerId: string) => void;
   onResolveTicket: (ticketId: string) => void;
 }) {
-  const [tab, setTab] = useState<AdminTab>('analytics');
+  const [internalTab, setInternalTab] = useState<AdminTab>('analytics');
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: AdminTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [urlEditorId, setUrlEditorId] = useState<string | null>(null);
   const [urlDraft, setUrlDraft] = useState('');
   const [photoError, setPhotoError] = useState<string | null>(null);

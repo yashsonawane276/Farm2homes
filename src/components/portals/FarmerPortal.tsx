@@ -58,7 +58,11 @@ export function FarmerPortal({
   onSubmitOnboarding,
   onGoAdmin,
   onShowToast,
+  activeTab,
+  onTabChange,
 }: {
+  activeTab?: FarmerTab;
+  onTabChange?: (tab: FarmerTab) => void;
   farmers: Farmer[];
   activeFarmerId: string;
   products: Product[];
@@ -97,7 +101,12 @@ export function FarmerPortal({
   onGoAdmin: () => void;
   onShowToast: (msg: string, tone?: 'success' | 'info' | 'error') => void;
 }) {
-  const [tab, setTab] = useState<FarmerTab>('dashboard');
+  const [internalTab, setInternalTab] = useState<FarmerTab>('dashboard');
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: FarmerTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [chartRange, setChartRange] = useState<'7d' | '30d'>('7d');
 
   // Add product form state

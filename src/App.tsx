@@ -7,7 +7,8 @@
  * EDIT:    Add new top-level pages, portal tabs, or shared state handlers in this file.
  * ============================================================================
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import type {
   AppRole,
   AuthRole,
@@ -48,6 +49,23 @@ import {
 } from './data/seed';
 import { EXTENDED_CATALOG_PRODUCTS } from './data/catalog';
 import { calculateCartSummary, getNextOrderStatus, getUnitPriceInr } from './utils/commerce';
+import {
+  buildAppRoutePath,
+  getAuthRoleForAppRole,
+  getRoleHomePath,
+  parseAppRoute,
+  shouldClearSessionOnVerifyFailure,
+  type AccountTab,
+  type AdminTab,
+  type DsTab,
+  type FarmerTab,
+} from './utils/appRoutes';
+import {
+  loadPersistedPreviewMode,
+  loadPersistedSessions,
+  savePersistedPreviewMode,
+  savePersistedSessions,
+} from './utils/sessionStorage';
 import { authApi, stateApi } from './services/api';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
@@ -147,23 +165,41 @@ function loadPersisted(): Partial<PersistedState> {
 }
 
 export default function App() {
-  const initial = loadPersisted();
+  const initial = useMemo(() => loadPersisted(), []);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const navigationType = useNavigationType();
 
-  const [role, setRole] = useState<AppRole>('customer');
-  const [page, setPage] = useState<CustomerPage>('home');
-  const [shopCategory, setShopCategory] = useState<Category | 'All'>('All');
-  const [shopQuery, setShopQuery] = useState('');
-  const [selectedProductId, setSelectedProductId] = useState(INITIAL_PRODUCTS[0].id);
-  const [selectedFarmerId, setSelectedFarmerId] = useState(INITIAL_FARMERS[0].id);
+  // Derive current route, role, filters, selected entities, and sub-tabs from URL (single source of truth)
+  const currentRoute = useMemo(
+    () => parseAppRoute(location.pathname, location.search),
+    [location.pathname, location.search],
+  );
+  const currentUrlPath = `${location.pathname}${location.search}`;
+  const inAppHistoryDepthRef = useRef(0);
+
+  const role: AppRole = currentRoute.role;
+  const page: CustomerPage = currentRoute.page;
+  const shopCategory: Category | 'All' = currentRoute.shopCategory;
+  const shopQuery: string = currentRoute.shopQuery;
+  const accountTab: AccountTab = currentRoute.accountTab;
+  const farmerTab: FarmerTab = currentRoute.farmerTab;
+  const adminTab: AdminTab = currentRoute.adminTab;
+  const designTab: DsTab = currentRoute.designTab;
+
   const [portalFarmerId, setPortalFarmerId] = useState(INITIAL_FARMERS[0].id);
-  const [selectedOrderId, setSelectedOrderId] = useState(initial.orders?.[0]?.id ?? INITIAL_ORDERS[0].id);
+  const [fallbackOrderId, setFallbackOrderId] = useState(
+    initial.orders?.[0]?.id ?? INITIAL_ORDERS[0].id,
+  );
+  const selectedProductId = currentRoute.productId ?? INITIAL_PRODUCTS[0].id;
+  const selectedFarmerId = currentRoute.farmerId ?? INITIAL_FARMERS[0].id;
+  const selectedOrderId = currentRoute.orderId ?? fallbackOrderId;
   const [couponCode, setCouponCode] = useState('');
 
   const [cart, setCart] = useState<CartItem[]>(initial.cart ?? []);
   const [savedForLater, setSavedForLater] = useState<CartItem[]>(initial.savedForLater ?? []);
   const [wishlist, setWishlist] = useState<string[]>(initial.wishlist ?? ['p1', 'p3']);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>(initial.recentlyViewed ?? []);
-  const [accountInitialTab, setAccountInitialTab] = useState<'profile' | 'wishlist' | 'support'>('profile');
   const [followedFarmers, setFollowedFarmers] = useState<string[]>(initial.followedFarmers ?? ['f1']);
   const [orders, setOrders] = useState<Order[]>(initial.orders ?? INITIAL_ORDERS);
   const [products, setProducts] = useState<Product[]>(initial.products ?? INITIAL_PRODUCTS);
@@ -194,9 +230,11 @@ export default function App() {
   // Case A Google Maps Platform quota exhaustion state (persists across child unmounts)
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
-  // In-memory auth sessions per panel (NEVER stored in localStorage/sessionStorage)
-  const [sessions, setSessions] = useState<Partial<Record<AuthRole, AuthSession>>>({});
-  const [previewMode, setPreviewMode] = useState(false);
+  // Persisted auth sessions per panel — restored synchronously on refresh so users stay signed in
+  const [sessions, setSessions] = useState<Partial<Record<AuthRole, AuthSession>>>(() =>
+    loadPersistedSessions(),
+  );
+  const [previewMode, setPreviewMode] = useState<boolean>(() => loadPersistedPreviewMode());
   const [showCustomerAuthModal, setShowCustomerAuthModal] = useState(false);
   const [loggingOutRole, setLoggingOutRole] = useState<AuthRole | null>(null);
 
@@ -211,8 +249,7 @@ export default function App() {
     delivery: sessions.delivery?.user ?? null,
   };
 
-  const activeAuthRole: AuthRole =
-    role === 'farmer' || role === 'admin' || role === 'delivery' ? role : 'customer';
+  const activeAuthRole: AuthRole = getAuthRoleForAppRole(role);
   const activeAuthUser = authenticatedRoles[activeAuthRole];
   const hasEnteredSite = Boolean(
     previewMode || sessions.customer || sessions.farmer || sessions.admin || sessions.delivery,
@@ -232,6 +269,62 @@ export default function App() {
     sessions.admin?.token ??
     sessions.delivery?.token ??
     null;
+
+  // Keep persisted auth sessions & preview mode in sync with React state
+  useEffect(() => {
+    savePersistedSessions(sessions);
+  }, [sessions]);
+
+  useEffect(() => {
+    savePersistedPreviewMode(previewMode);
+  }, [previewMode]);
+
+  // Track in-app navigation depth & scroll to top on forward/replace navigations
+  useEffect(() => {
+    if (navigationType === 'PUSH') {
+      inAppHistoryDepthRef.current += 1;
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else if (navigationType === 'POP') {
+      inAppHistoryDepthRef.current = Math.max(0, inAppHistoryDepthRef.current - 1);
+    } else if (navigationType === 'REPLACE') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [currentUrlPath, navigationType]);
+
+  // Centralized history-safe navigation helper (prevents duplicate stacked entries)
+  const goToPath = (nextPath: string, options?: { replace?: boolean }) => {
+    const normalized = nextPath || '/';
+    if (normalized === currentUrlPath && !options?.replace) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    navigate(normalized, { replace: options?.replace ?? false });
+  };
+
+  const handleRoleChange = (nextRole: AppRole) => {
+    goToPath(getRoleHomePath(nextRole));
+  };
+
+  const handleBackFromDetail = (fallbackPath: string) => {
+    if (inAppHistoryDepthRef.current > 0) {
+      navigate(-1);
+    } else {
+      goToPath(fallbackPath, { replace: true });
+    }
+  };
+
+  // Redirect already-authenticated users away from /login (prevents login redirect loops)
+  useEffect(() => {
+    if (hasEnteredSite && currentRoute.isLoginRoute) {
+      const targetRole =
+        sessions.customer?.user.role ??
+        sessions.farmer?.user.role ??
+        sessions.delivery?.user.role ??
+        sessions.admin?.user.role ??
+        'customer';
+      goToPath(getRoleHomePath(targetRole), { replace: true });
+    }
+  }, [hasEnteredSite, currentRoute.isLoginRoute]);
 
   const dbHydratedRef = useRef(false);
   const skipNextDbSaveRef = useRef(false);
@@ -366,43 +459,53 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
 
-  // Re-verify active panel Bearer token with server when switching into a signed-in panel
+  // Re-verify persisted panel Bearer token with server; ONLY clear on genuine 401 expiry
+  const verifiedTokensRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const activeSession = sessions[activeAuthRole];
     if (!activeSession) return;
+    if (verifiedTokensRef.current.has(activeSession.token)) return;
     let mounted = true;
     authApi
       .me(activeSession.token)
       .then((res) => {
         if (!mounted) return;
-        if (!res.ok) {
+        if (res.ok) {
+          verifiedTokensRef.current.add(activeSession.token);
+          return;
+        }
+        if (shouldClearSessionOnVerifyFailure(res)) {
+          verifiedTokensRef.current.delete(activeSession.token);
           setSessions((prev) => {
+            if (prev[activeAuthRole]?.token !== activeSession.token) return prev;
             const next = { ...prev };
             delete next[activeAuthRole];
             return next;
           });
+          showToast(`Your ${activeAuthRole} session expired. Please sign in again.`, 'info');
         }
       })
       .catch(() => {
-        // Ignore transient network errors
+        // Keep session intact on transient network errors or offline reloads
       });
     return () => {
       mounted = false;
     };
-  }, [activeAuthRole]);
+  }, [activeAuthRole, sessions]);
 
   const handleAuthSuccess = (session: AuthSession) => {
     const enteringFromGate = !hasEnteredSite;
+    verifiedTokensRef.current.add(session.token);
     setSessions((prev) => ({ ...prev, [session.user.role]: session }));
     if (session.user.role === 'customer') {
       setShowCustomerAuthModal(false);
     }
-    if (enteringFromGate) {
-      setRole(session.user.role);
-      if (session.user.role === 'customer') {
-        setPage('home');
+    if (enteringFromGate || currentRoute.isLoginRoute) {
+      // Preserve intended protected destination if user refreshed /farmer/products, /admin/users, etc.
+      const keepCurrentPortal = role === session.user.role && !currentRoute.isLoginRoute;
+      if (!keepCurrentPortal) {
+        goToPath(getRoleHomePath(session.user.role), { replace: true });
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     showToast(`Signed in as ${session.user.name} (${session.user.role})`, 'success');
   };
@@ -412,6 +515,7 @@ export default function App() {
     setLoggingOutRole(targetRole);
     try {
       if (session) {
+        verifiedTokensRef.current.delete(session.token);
         await authApi.logout(session.token);
       }
     } catch {
@@ -497,9 +601,8 @@ export default function App() {
   };
 
   const openProductDetail = (id: string) => {
-    setSelectedProductId(id);
     setRecentlyViewed((prev) => [id, ...prev.filter((item) => item !== id)].slice(0, 6));
-    navigateCustomer('product');
+    goToPath(buildAppRoutePath({ role: 'customer', page: 'product', productId: id }));
   };
 
   const handleRemoveCartItem = (productId: string, unit: UnitType) => {
@@ -599,10 +702,9 @@ export default function App() {
     setCart([]);
     setCouponCode('');
     setCoinsBalance((c) => Math.max(0, c - summary.coinsDiscountInr + earnedCoins));
-    setSelectedOrderId(newOrderId);
-    setPage('tracking');
+    setFallbackOrderId(newOrderId);
+    goToPath(buildAppRoutePath({ role: 'customer', page: 'tracking', orderId: newOrderId }));
     showToast(`Order ${newOrderId} placed! Earned ${earnedCoins} Farm Coins.`, 'success');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleReorder = (order: Order) => {
@@ -613,28 +715,42 @@ export default function App() {
     }));
     setCart(newItems);
     triggerBadgePop();
-    setPage('cart');
+    goToPath(buildAppRoutePath({ role: 'customer', page: 'cart' }));
     showToast(`Items from ${order.id} added to your basket`, 'success');
   };
 
   const navigateCustomer = (next: CustomerPage) => {
-    if (next === 'support') setAccountInitialTab('support');
-    else if (next === 'account') setAccountInitialTab('profile');
-    setPage(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (next === 'support') {
+      goToPath(buildAppRoutePath({ role: 'customer', page: 'support' }));
+      return;
+    }
+    if (next === 'account') {
+      goToPath(buildAppRoutePath({ role: 'customer', page: 'account', accountTab: 'profile' }));
+      return;
+    }
+    if (next === 'product') {
+      goToPath(buildAppRoutePath({ role: 'customer', page: 'product', productId: selectedProductId }));
+      return;
+    }
+    if (next === 'farmer') {
+      goToPath(buildAppRoutePath({ role: 'customer', page: 'farmer', farmerId: selectedFarmerId }));
+      return;
+    }
+    if (next === 'tracking') {
+      goToPath(buildAppRoutePath({ role: 'customer', page: 'tracking', orderId: selectedOrderId }));
+      return;
+    }
+    goToPath(buildAppRoutePath({ role: 'customer', page: next }));
   };
 
   const openWishlistTab = () => {
-    setRole('customer');
-    setAccountInitialTab('wishlist');
-    setPage('account');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goToPath(buildAppRoutePath({ role: 'customer', page: 'account', accountTab: 'wishlist' }));
   };
 
   const selectedProduct = products.find((p) => p.id === selectedProductId) ?? products[0];
   const selectedFarmer = farmers.find((f) => f.id === selectedFarmerId) ?? farmers[0];
 
-  if (!hasEnteredSite) {
+  if (!hasEnteredSite || currentRoute.isLoginRoute) {
     return (
       <div className="min-h-screen bg-[var(--f2h-bg)] text-[var(--f2h-ink)] transition-colors duration-200">
         <MainLoginScreen
@@ -643,9 +759,7 @@ export default function App() {
           onSuccess={handleAuthSuccess}
           onEnterPreview={() => {
             setPreviewMode(true);
-            setRole('customer');
-            setPage('home');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            goToPath('/', { replace: true });
             showToast('Viewing storefront in static preview mode (local data)', 'info');
           }}
         />
@@ -676,10 +790,7 @@ export default function App() {
 
       <Header
         role={role}
-        onRoleChange={(r) => {
-          setRole(r);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onRoleChange={handleRoleChange}
         page={page}
         onNavigate={navigateCustomer}
         cartCount={cartCount}
@@ -728,13 +839,17 @@ export default function App() {
             onUpdateCartQty={handleUpdateProductCartQty}
             onOpenProduct={openProductDetail}
             onOpenFarmer={(id) => {
-              setSelectedFarmerId(id);
-              navigateCustomer('farmer');
+              goToPath(buildAppRoutePath({ role: 'customer', page: 'farmer', farmerId: id }));
             }}
             onBrowseCategory={(cat, query = '') => {
-              setShopCategory(cat);
-              setShopQuery(query);
-              navigateCustomer('shop');
+              goToPath(
+                buildAppRoutePath({
+                  role: 'customer',
+                  page: 'shop',
+                  shopCategory: cat,
+                  shopQuery: query,
+                }),
+              );
             }}
             onShowToast={(msg, tone) => showToast(msg, tone)}
           />
@@ -756,8 +871,7 @@ export default function App() {
             onUpdateCartQty={handleUpdateProductCartQty}
             onOpenProduct={openProductDetail}
             onOpenFarmer={(id) => {
-              setSelectedFarmerId(id);
-              navigateCustomer('farmer');
+              goToPath(buildAppRoutePath({ role: 'customer', page: 'farmer', farmerId: id }));
             }}
           />
         )}
@@ -810,13 +924,11 @@ export default function App() {
             }}
             onOpenProduct={(id) => {
               openProductDetail(id);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             onOpenFarmer={(id) => {
-              setSelectedFarmerId(id);
-              navigateCustomer('farmer');
+              goToPath(buildAppRoutePath({ role: 'customer', page: 'farmer', farmerId: id }));
             }}
-            onBack={() => navigateCustomer('shop')}
+            onBack={() => handleBackFromDetail('/shop')}
           />
         )}
 
@@ -835,10 +947,9 @@ export default function App() {
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
             onOpenProduct={(id) => {
-              setSelectedProductId(id);
-              navigateCustomer('product');
+              openProductDetail(id);
             }}
-            onBack={() => navigateCustomer('home')}
+            onBack={() => handleBackFromDetail('/')}
           />
         )}
 
@@ -884,7 +995,10 @@ export default function App() {
             orders={orders}
             selectedOrderId={selectedOrderId}
             region={region}
-            onSelectOrder={setSelectedOrderId}
+            onSelectOrder={(oid) => {
+              setFallbackOrderId(oid);
+              goToPath(buildAppRoutePath({ role: 'customer', page: 'tracking', orderId: oid }));
+            }}
             onCancelOrder={(id) => {
               setOrders((prev) =>
                 prev.map((o) =>
@@ -904,8 +1018,14 @@ export default function App() {
 
         {role === 'customer' && (page === 'account' || page === 'support') && (
           <AccountView
-            key={`${page}-${accountInitialTab}`}
-            initialTab={page === 'support' ? 'support' : accountInitialTab}
+            activeTab={page === 'support' ? 'support' : accountTab}
+            onTabChange={(nextTab) => {
+              if (nextTab === 'support') {
+                goToPath(buildAppRoutePath({ role: 'customer', page: 'support' }));
+              } else {
+                goToPath(buildAppRoutePath({ role: 'customer', page: 'account', accountTab: nextTab }));
+              }
+            }}
             addresses={addresses}
             orders={orders}
             products={products}
@@ -918,16 +1038,14 @@ export default function App() {
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
             onOpenProduct={(id) => {
-              setSelectedProductId(id);
-              navigateCustomer('product');
+              openProductDetail(id);
             }}
             onOpenFarmer={(id) => {
-              setSelectedFarmerId(id);
-              navigateCustomer('farmer');
+              goToPath(buildAppRoutePath({ role: 'customer', page: 'farmer', farmerId: id }));
             }}
             onTrackOrder={(orderId) => {
-              setSelectedOrderId(orderId);
-              navigateCustomer('tracking');
+              setFallbackOrderId(orderId);
+              goToPath(buildAppRoutePath({ role: 'customer', page: 'tracking', orderId }));
             }}
             onToggleSubscription={(id) => {
               setSubscriptions((prev) =>
@@ -964,6 +1082,10 @@ export default function App() {
               loggingOut={loggingOutRole === 'farmer'}
             />
             <FarmerPortal
+            activeTab={farmerTab}
+            onTabChange={(nextTab) =>
+              goToPath(buildAppRoutePath({ role: 'farmer', farmerTab: nextTab }))
+            }
             farmers={farmers}
             activeFarmerId={portalFarmerId}
             products={products}
@@ -1100,7 +1222,7 @@ export default function App() {
               setPortalFarmerId(newFarmer.id);
               showToast(`${newFarmer.name} submitted for admin verification`, 'success');
             }}
-            onGoAdmin={() => setRole('admin')}
+            onGoAdmin={() => handleRoleChange('admin')}
             onShowToast={(m, t) => showToast(m, t)}
           />
           </>
@@ -1118,6 +1240,10 @@ export default function App() {
               loggingOut={loggingOutRole === 'admin'}
             />
             <AdminPanel
+            activeTab={adminTab}
+            onTabChange={(nextTab) =>
+              goToPath(buildAppRoutePath({ role: 'admin', adminTab: nextTab }))
+            }
             farmers={farmers}
             products={products}
             orders={orders}
@@ -1226,10 +1352,17 @@ export default function App() {
           </>
         )}
 
-        {role === 'design' && <DesignSystemView />}
+        {role === 'design' && (
+          <DesignSystemView
+            activeTab={designTab}
+            onTabChange={(nextTab) =>
+              goToPath(buildAppRoutePath({ role: 'design', designTab: nextTab }))
+            }
+          />
+        )}
       </main>
 
-      <Footer onRoleChange={setRole} onNavigate={navigateCustomer} />
+      <Footer onRoleChange={handleRoleChange} onNavigate={navigateCustomer} />
 
       {showCustomerAuthModal && (
         <AuthGate
@@ -1247,7 +1380,6 @@ export default function App() {
         region={region}
         pinCode={pinCode}
         onNavigate={(nextPage) => {
-          setRole('customer');
           navigateCustomer(nextPage);
         }}
       />
@@ -1262,7 +1394,7 @@ export default function App() {
                 ? 'shop'
                 : page === 'cart' || page === 'checkout'
                   ? 'cart'
-                  : page === 'account' && accountInitialTab === 'wishlist'
+                  : page === 'account' && accountTab === 'wishlist'
                     ? 'wishlist'
                     : 'account'
           }

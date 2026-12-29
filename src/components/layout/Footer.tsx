@@ -97,22 +97,22 @@ export function Footer({
             <h4 className="text-sm font-semibold text-[var(--f2h-ink)] mb-3">Shop</h4>
             <ul className="space-y-2 text-sm text-[var(--f2h-ink-muted)]">
               <li>
-                <button type="button" onClick={() => { onRoleChange('customer'); onNavigate('shop'); }} className="hover:text-[#2E7D32] cursor-pointer">
+                <button type="button" onClick={() => onNavigate('shop')} className="hover:text-[#2E7D32] cursor-pointer">
                   All Produce
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => { onRoleChange('customer'); onNavigate('account'); }} className="hover:text-[#2E7D32] cursor-pointer">
+                <button type="button" onClick={() => onNavigate('account')} className="hover:text-[#2E7D32] cursor-pointer">
                   Weekly Veggie Box
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => { onRoleChange('customer'); onNavigate('tracking'); }} className="hover:text-[#2E7D32] cursor-pointer">
+                <button type="button" onClick={() => onNavigate('tracking')} className="hover:text-[#2E7D32] cursor-pointer">
                   Track Delivery
                 </button>
               </li>
               <li>
-                <button type="button" onClick={() => { onRoleChange('customer'); onNavigate('support'); }} className="hover:text-[#2E7D32] cursor-pointer">
+                <button type="button" onClick={() => onNavigate('support')} className="hover:text-[#2E7D32] cursor-pointer">
                   Return & Refund Policy
                 </button>
               </li>

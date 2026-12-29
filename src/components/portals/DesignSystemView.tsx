@@ -23,8 +23,19 @@ import {
 
 type DsTab = 'ia' | 'wireframes' | 'tokens' | 'states' | 'handoff';
 
-export function DesignSystemView() {
-  const [tab, setTab] = useState<DsTab>('ia');
+export function DesignSystemView({
+  activeTab,
+  onTabChange,
+}: {
+  activeTab?: DsTab;
+  onTabChange?: (tab: DsTab) => void;
+} = {}) {
+  const [internalTab, setInternalTab] = useState<DsTab>('ia');
+  const tab = activeTab ?? internalTab;
+  const setTab = (next: DsTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [tokenFmt, setTokenFmt] = useState<'css' | 'json'>('css');
   const [copied, setCopied] = useState(false);
 

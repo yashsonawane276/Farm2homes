@@ -107,7 +107,6 @@ export function Header({
           <button
             type="button"
             onClick={() => {
-              onRoleChange('customer');
               onNavigate('home');
               setMobileMenuOpen(false);
             }}
@@ -144,7 +143,6 @@ export function Header({
                   type="button"
                   data-active={active}
                   onClick={() => {
-                    onRoleChange('customer');
                     onNavigate(item.id);
                   }}
                   className={`nav-link-animated py-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
@@ -186,7 +184,6 @@ export function Header({
               <button
                 type="button"
                 onClick={() => {
-                  onRoleChange('customer');
                   onOpenWishlist();
                 }}
                 aria-label={`Open wishlist with ${wishlistCount} saved items`}
@@ -205,7 +202,6 @@ export function Header({
             <button
               type="button"
               onClick={() => {
-                onRoleChange('customer');
                 onNavigate('cart');
                 setMobileMenuOpen(false);
               }}
@@ -246,7 +242,6 @@ export function Header({
                     key={item.id}
                     type="button"
                     onClick={() => {
-                      onRoleChange('customer');
                       onNavigate(item.id);
                       setMobileMenuOpen(false);
                     }}
