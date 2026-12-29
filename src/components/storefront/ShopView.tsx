@@ -8,7 +8,7 @@
  * EDIT:    Add new filter controls, sort modes, or adjust page size here.
  * ============================================================================
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Grid, List, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { CartItem, Category, Farmer, Product, RegionConfig, UnitType } from '../../types';
 import { CATEGORIES, type UiStrings } from '../../data/seed';
@@ -26,6 +26,12 @@ interface ShopViewProps {
   cart?: CartItem[];
   initialCategory: Category | 'All';
   initialQuery: string;
+  initialPage?: number;
+  onCategoryChange?: (category: Category | 'All') => void;
+  onQueryChange?: (query: string) => void;
+  onPageChange?: (page: number) => void;
+  onClearFilters?: () => void;
+  onSelectSuggestion?: (query: string) => void;
   onToggleWishlist: (id: string) => void;
   onAddToCart: (product: Product, unit: UnitType, qty: number) => void;
   onUpdateCartQty?: (product: Product, unit: UnitType, delta: number) => void;
@@ -42,14 +48,20 @@ export function ShopView({
   cart,
   initialCategory,
   initialQuery,
+  initialPage = 1,
+  onCategoryChange,
+  onQueryChange,
+  onPageChange,
+  onClearFilters,
+  onSelectSuggestion,
   onToggleWishlist,
   onAddToCart,
   onUpdateCartQty,
   onOpenProduct,
   onOpenFarmer,
 }: ShopViewProps) {
-  const [query, setQuery] = useState(initialQuery);
-  const [category, setCategory] = useState<Category | 'All'>(initialCategory);
+  const [draftQuery, setDraftQuery] = useState(initialQuery);
+  const [internalCategory, setInternalCategory] = useState<Category | 'All'>(initialCategory);
   const [organicOnly, setOrganicOnly] = useState(false);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [maxPriceInr, setMaxPriceInr] = useState(1000);
@@ -60,8 +72,40 @@ export function ShopView({
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [showFiltersMobile, setShowFiltersMobile] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [page, setPage] = useState(1);
+  const [internalPage, setInternalPage] = useState(initialPage);
+  const loadTimerRef = useRef<number | null>(null);
   const pageSize = 12;
+
+  const isUrlCategoryControlled = Boolean(onCategoryChange);
+  const isUrlPageControlled = Boolean(onPageChange);
+  const category: Category | 'All' = isUrlCategoryControlled ? initialCategory : internalCategory;
+  const page = isUrlPageControlled ? initialPage : internalPage;
+  const query = draftQuery;
+
+  // Keep draft search input aligned with URL when navigating via Back/Forward or Home search
+  useEffect(() => {
+    setDraftQuery(initialQuery);
+  }, [initialQuery]);
+
+  useEffect(() => {
+    if (!isUrlCategoryControlled) {
+      setInternalCategory(initialCategory);
+    }
+  }, [initialCategory, isUrlCategoryControlled]);
+
+  useEffect(() => {
+    if (!isUrlPageControlled) {
+      setInternalPage(initialPage);
+    }
+  }, [initialPage, isUrlPageControlled]);
+
+  useEffect(() => {
+    return () => {
+      if (loadTimerRef.current !== null) {
+        window.clearTimeout(loadTimerRef.current);
+      }
+    };
+  }, []);
 
   const farmerMap = useMemo(() => new Map(farmers.map((f) => [f.id, f])), [farmers]);
   const locations = useMemo(
@@ -86,31 +130,79 @@ export function ShopView({
   );
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const paginated = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const pulseLoading = () => {
+    if (loadTimerRef.current !== null) {
+      window.clearTimeout(loadTimerRef.current);
+    }
+    setIsLoading(true);
+    loadTimerRef.current = window.setTimeout(() => {
+      setIsLoading(false);
+      loadTimerRef.current = null;
+    }, 140);
+  };
+
+  const resetPage = () => {
+    if (!isUrlPageControlled) {
+      setInternalPage(1);
+    }
+  };
+
+  const selectCategory = (nextCat: Category | 'All') => {
+    pulseLoading();
+    if (onCategoryChange) {
+      onCategoryChange(nextCat);
+    } else {
+      setInternalCategory(nextCat);
+      setInternalPage(1);
+    }
+  };
+
+  const commitQuery = (nextQuery: string) => {
+    setDraftQuery(nextQuery);
+    if (onQueryChange) {
+      onQueryChange(nextQuery);
+    } else {
+      setInternalPage(1);
+    }
+  };
+
+  const selectPage = (nextPage: number) => {
+    if (onPageChange) {
+      onPageChange(nextPage);
+    } else {
+      setInternalPage(nextPage);
+    }
+  };
 
   const applyFilterWithBriefLoad = (fn: () => void) => {
     fn();
-    setPage(1);
-    setIsLoading(true);
-    setTimeout(() => setIsLoading(false), 180);
+    resetPage();
+    pulseLoading();
   };
 
   const clearAll = () => {
-    applyFilterWithBriefLoad(() => {
-      setQuery('');
-      setCategory('All');
-      setOrganicOnly(false);
-      setInStockOnly(false);
-      setMaxPriceInr(1000);
-      setLocation('All');
-      setMaxDelivery(0);
-      setMinRating(0);
-    });
+    pulseLoading();
+    setDraftQuery('');
+    setOrganicOnly(false);
+    setInStockOnly(false);
+    setMaxPriceInr(1000);
+    setLocation('All');
+    setMaxDelivery(0);
+    setMinRating(0);
+    if (onClearFilters) {
+      onClearFilters();
+    } else {
+      setInternalCategory('All');
+      setInternalPage(1);
+    }
   };
 
   const activeChips: Array<{ label: string; onClear: () => void }> = [];
-  if (query.trim()) activeChips.push({ label: `Search: "${query.trim()}"`, onClear: () => setQuery('') });
-  if (category !== 'All') activeChips.push({ label: `Category: ${category}`, onClear: () => setCategory('All') });
+  if (query.trim()) activeChips.push({ label: `Search: "${query.trim()}"`, onClear: () => commitQuery('') });
+  if (category !== 'All') activeChips.push({ label: `Category: ${category}`, onClear: () => selectCategory('All') });
   if (organicOnly) activeChips.push({ label: 'Organic Certified', onClear: () => setOrganicOnly(false) });
   if (inStockOnly) activeChips.push({ label: 'In Stock Only', onClear: () => setInStockOnly(false) });
   if (maxPriceInr < 1000)
@@ -157,20 +249,31 @@ export function ShopView({
       <div className="flex flex-wrap items-center justify-end gap-4">
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              commitQuery(draftQuery.trim());
+            }}
+            className="relative"
+          >
             <Search className="w-4 h-4 text-[var(--f2h-ink-subtle)] absolute start-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               type="search"
-              value={query}
+              value={draftQuery}
               onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
+                const nextValue = e.target.value;
+                setDraftQuery(nextValue);
+                if (nextValue === '' && initialQuery !== '') {
+                  commitQuery('');
+                } else {
+                  resetPage();
+                }
               }}
               placeholder="Filter items..."
               aria-label="Filter catalog"
               className="min-h-[42px] ps-9 pe-3 rounded-xl bg-[var(--f2h-surface)] border border-[var(--f2h-border)] text-sm text-[var(--f2h-ink)] focus:outline-none focus:border-[#2E7D32]"
             />
-          </div>
+          </form>
 
           <button
             type="button"
@@ -222,13 +325,14 @@ export function ShopView({
         </div>
       </div>
 
-      {/* Category strip */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-2">
+      {/* Category strip — every click updates the React Router URL and pushes a real history entry */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-4 mb-2" role="group" aria-label="Product categories">
         {(['All', ...CATEGORIES] as Array<Category | 'All'>).map((cat) => (
           <button
             key={cat}
             type="button"
-            onClick={() => applyFilterWithBriefLoad(() => setCategory(cat))}
+            aria-pressed={category === cat}
+            onClick={() => selectCategory(cat)}
             className={`min-h-[38px] px-4 py-1.5 rounded-xl text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
               category === cat
                 ? 'bg-[#2E7D32] text-white'
@@ -297,7 +401,7 @@ export function ShopView({
               value={maxPriceInr}
               onChange={(e) => {
                 setMaxPriceInr(Number(e.target.value));
-                setPage(1);
+                resetPage();
               }}
               className="w-full accent-[#2E7D32]"
             />
@@ -385,8 +489,13 @@ export function ShopView({
               query={query}
               onClear={clearAll}
               onSelectSuggestion={(term) => {
-                setQuery(term);
-                setCategory('All');
+                setDraftQuery(term);
+                if (onSelectSuggestion) {
+                  onSelectSuggestion(term);
+                } else {
+                  commitQuery(term);
+                  selectCategory('All');
+                }
               }}
             />
           ) : (
@@ -425,9 +534,10 @@ export function ShopView({
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setPage(idx + 1)}
+                  aria-current={safePage === idx + 1 ? 'page' : undefined}
+                  onClick={() => selectPage(idx + 1)}
                   className={`min-h-[40px] min-w-[40px] rounded-xl text-sm font-semibold cursor-pointer ${
-                    page === idx + 1
+                    safePage === idx + 1
                       ? 'bg-[#2E7D32] text-white'
                       : 'bg-[var(--f2h-surface)] border border-[var(--f2h-border)] text-[var(--f2h-ink)]'
                   }`}

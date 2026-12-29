@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildAppRoutePath,
+  canNavigateBackInApp,
   getAuthRoleForAppRole,
   getRoleHomePath,
   parseAppRoute,
@@ -68,4 +69,22 @@ test('shouldClearSessionOnVerifyFailure only clears on genuine 401 expiry', () =
   assert.equal(shouldClearSessionOnVerifyFailure({ ok: false, status: 404, isStaticFallback: true }), false);
   assert.equal(shouldClearSessionOnVerifyFailure({ ok: false, status: 503 }), false);
   assert.equal(shouldClearSessionOnVerifyFailure({ ok: false, status: 401 }), true);
+});
+
+test('shopPage and canNavigateBackInApp protect history stack integrity', () => {
+  const path = buildAppRoutePath({ role: 'customer', page: 'shop', shopCategory: 'Fruits', shopPage: 2 });
+  assert.equal(path, '/shop?category=Fruits&page=2');
+  const parsed = parseAppRoute('/shop', path.split('?')[1]);
+  assert.equal(parsed.shopCategory, 'Fruits');
+  assert.equal(parsed.shopPage, 2);
+
+  assert.equal(buildAppRoutePath({ role: 'customer', page: 'shop', shopCategory: 'Fruits', shopPage: 1 }), '/shop?category=Fruits');
+  assert.equal(parseAppRoute('/shop', '?page=abc').shopPage, 1);
+  assert.equal(parseAppRoute('/shop', '?page=0').shopPage, 1);
+
+  assert.equal(canNavigateBackInApp(null), false);
+  assert.equal(canNavigateBackInApp({}), false);
+  assert.equal(canNavigateBackInApp({ idx: 0 }), false);
+  assert.equal(canNavigateBackInApp({ idx: 1 }), true);
+  assert.equal(canNavigateBackInApp({ idx: 3 }), true);
 });

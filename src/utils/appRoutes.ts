@@ -44,6 +44,7 @@ export interface ParsedAppRoute {
   isLoginRoute: boolean;
   shopCategory: Category | 'All';
   shopQuery: string;
+  shopPage: number;
   productId?: string;
   farmerId?: string;
   orderId?: string;
@@ -104,6 +105,7 @@ export function buildAppRoutePath(target: {
   page?: CustomerPage;
   shopCategory?: Category | 'All';
   shopQuery?: string;
+  shopPage?: number;
   productId?: string;
   farmerId?: string;
   orderId?: string;
@@ -141,6 +143,9 @@ export function buildAppRoutePath(target: {
       }
       if (target.shopQuery && target.shopQuery.trim()) {
         params.set('q', target.shopQuery.trim());
+      }
+      if (typeof target.shopPage === 'number' && Number.isInteger(target.shopPage) && target.shopPage > 1) {
+        params.set('page', String(target.shopPage));
       }
       const qs = params.toString();
       return qs ? `/shop?${qs}` : '/shop';
@@ -182,6 +187,7 @@ export function parseAppRoute(pathname: string, search = ''): ParsedAppRoute {
     isLoginRoute: false,
     shopCategory: 'All',
     shopQuery: '',
+    shopPage: 1,
     accountTab: 'profile',
     farmerTab: 'dashboard',
     adminTab: 'analytics',
@@ -219,12 +225,15 @@ export function parseAppRoute(pathname: string, search = ''): ParsedAppRoute {
   if (head === 'shop' || head === 'categories') {
     const rawCat = params.get('category');
     const q = params.get('q') ?? '';
+    const rawPage = Number(params.get('page'));
+    const shopPage = Number.isInteger(rawPage) && rawPage > 1 ? rawPage : 1;
     return {
       ...base,
       role: 'customer',
       page: 'shop',
       shopCategory: (rawCat && rawCat.trim() ? rawCat.trim() : 'All') as Category | 'All',
       shopQuery: q,
+      shopPage,
     };
   }
 
@@ -282,4 +291,14 @@ export function shouldClearSessionOnVerifyFailure(res: {
 /** Resolve which protected AuthRole applies to a given AppRole. */
 export function getAuthRoleForAppRole(role: AppRole): AuthRole {
   return role === 'farmer' || role === 'admin' || role === 'delivery' ? role : 'customer';
+}
+
+/**
+ * React Router stores the zero-based history stack position on `window.history.state.idx`.
+ * Return true only when a real prior in-app history entry exists so Back never exits the site.
+ */
+export function canNavigateBackInApp(historyState: unknown): boolean {
+  if (!historyState || typeof historyState !== 'object') return false;
+  const idx = (historyState as { idx?: unknown }).idx;
+  return typeof idx === 'number' && Number.isFinite(idx) && idx > 0;
 }

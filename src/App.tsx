@@ -51,6 +51,7 @@ import { EXTENDED_CATALOG_PRODUCTS } from './data/catalog';
 import { calculateCartSummary, getNextOrderStatus, getUnitPriceInr } from './utils/commerce';
 import {
   buildAppRoutePath,
+  canNavigateBackInApp,
   getAuthRoleForAppRole,
   getRoleHomePath,
   parseAppRoute,
@@ -176,12 +177,12 @@ export default function App() {
     [location.pathname, location.search],
   );
   const currentUrlPath = `${location.pathname}${location.search}`;
-  const inAppHistoryDepthRef = useRef(0);
 
   const role: AppRole = currentRoute.role;
   const page: CustomerPage = currentRoute.page;
   const shopCategory: Category | 'All' = currentRoute.shopCategory;
   const shopQuery: string = currentRoute.shopQuery;
+  const shopPage: number = currentRoute.shopPage;
   const accountTab: AccountTab = currentRoute.accountTab;
   const farmerTab: FarmerTab = currentRoute.farmerTab;
   const adminTab: AdminTab = currentRoute.adminTab;
@@ -279,14 +280,9 @@ export default function App() {
     savePersistedPreviewMode(previewMode);
   }, [previewMode]);
 
-  // Track in-app navigation depth & scroll to top on forward/replace navigations
+  // Scroll to top on forward/replace navigations; let browser preserve scroll position on POP (Back/Forward)
   useEffect(() => {
-    if (navigationType === 'PUSH') {
-      inAppHistoryDepthRef.current += 1;
-      window.scrollTo({ top: 0, behavior: 'auto' });
-    } else if (navigationType === 'POP') {
-      inAppHistoryDepthRef.current = Math.max(0, inAppHistoryDepthRef.current - 1);
-    } else if (navigationType === 'REPLACE') {
+    if (navigationType === 'PUSH' || navigationType === 'REPLACE') {
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, [currentUrlPath, navigationType]);
@@ -306,7 +302,8 @@ export default function App() {
   };
 
   const handleBackFromDetail = (fallbackPath: string) => {
-    if (inAppHistoryDepthRef.current > 0) {
+    // Trust React Router's real window.history.state.idx (survives refreshes & Forward)
+    if (canNavigateBackInApp(window.history.state)) {
       navigate(-1);
     } else {
       goToPath(fallbackPath, { replace: true });
@@ -857,7 +854,6 @@ export default function App() {
 
         {role === 'customer' && page === 'shop' && (
           <ShopView
-            key={`${shopCategory}-${shopQuery}`}
             products={products}
             farmers={farmers}
             region={region}
@@ -866,6 +862,54 @@ export default function App() {
             cart={cart}
             initialCategory={shopCategory}
             initialQuery={shopQuery}
+            initialPage={shopPage}
+            onCategoryChange={(nextCat) => {
+              goToPath(
+                buildAppRoutePath({
+                  role: 'customer',
+                  page: 'shop',
+                  shopCategory: nextCat,
+                  shopQuery,
+                  shopPage: 1,
+                }),
+              );
+            }}
+            onQueryChange={(nextQuery) => {
+              goToPath(
+                buildAppRoutePath({
+                  role: 'customer',
+                  page: 'shop',
+                  shopCategory,
+                  shopQuery: nextQuery,
+                  shopPage: 1,
+                }),
+              );
+            }}
+            onPageChange={(nextPage) => {
+              goToPath(
+                buildAppRoutePath({
+                  role: 'customer',
+                  page: 'shop',
+                  shopCategory,
+                  shopQuery,
+                  shopPage: nextPage,
+                }),
+              );
+            }}
+            onClearFilters={() => {
+              goToPath(buildAppRoutePath({ role: 'customer', page: 'shop' }));
+            }}
+            onSelectSuggestion={(term) => {
+              goToPath(
+                buildAppRoutePath({
+                  role: 'customer',
+                  page: 'shop',
+                  shopCategory: 'All',
+                  shopQuery: term,
+                  shopPage: 1,
+                }),
+              );
+            }}
             onToggleWishlist={handleToggleWishlist}
             onAddToCart={handleAddToCart}
             onUpdateCartQty={handleUpdateProductCartQty}
