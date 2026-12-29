@@ -15,9 +15,13 @@ dotenv.config();
 // Runtime session signing secret (never hardcoded; fallback uses CSPRNG per server boot)
 const fallbackSessionSecret = crypto.randomBytes(32).toString('hex');
 
+const parsedPort = Number(process.env.PORT?.trim());
+const resolvedPort =
+  Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort <= 65535 ? parsedPort : 3000;
+
 export const env = {
-  /** Server HTTP port & mode (defaults to http://localhost:3000 in development) */
-  port: Number(process.env.PORT ?? 3000),
+  /** Server HTTP port & mode (reads process.env.PORT on Render/cloud, defaults to 3000 locally) */
+  port: resolvedPort,
   nodeEnv: process.env.NODE_ENV ?? 'development',
   isProd: process.env.NODE_ENV === 'production',
 

@@ -34,8 +34,10 @@ async function start() {
     });
   }
 
-  app.listen(env.port, '0.0.0.0', () => {
-    console.log(`Fam2Home server listening on http://localhost:${env.port}`);
+  const PORT = env.port;
+  const HOST = '0.0.0.0';
+  app.listen(PORT, HOST, () => {
+    console.log(`Fam2Home server listening on port ${PORT} (${HOST})`);
   });
 }
 
